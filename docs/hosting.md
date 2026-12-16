@@ -1,17 +1,15 @@
 # LIBRA 2.0 on Render Free
 
-This is a **disposable public demo** of CGC Library. Visitors can choose the
-Librarian or Member role without a password. They share the same records and
-can reset the sample library. Use fictional names and data only.
+The [live demo](https://libra-2-demo.onrender.com/) lets visitors explore
+CGC Library without a password. Everyone shares the same sample records.
+Anyone can change or reset them. Keep personal information out of the demo.
 
 ## Set up the web service
 
 1. Sign in to the [Render Dashboard](https://dashboard.render.com/).
 2. Choose **New → Web Service → Public Git Repository**. Paste
-   `https://github.com/lavish306/library-management` and click **Connect**.
-3. Set **Name** to `libra-2-demo` (choose a unique suffix if taken). Select
-   **Python 3**, a nearby region, and **main** after the LIBRA pull request
-   has been merged. To preview the PR first, select `feature/libra-2` instead.
+   `https://github.com/lavish306/libra-library-management` and click **Connect**.
+3. Choose a unique service name. Select **Python 3**, a nearby region and **main**.
    Leave **Root Directory** blank.
 4. Choose **Free**. Set **Build Command** to `python -m pip install -r requirements.txt`
    and **Start Command** to `python -m libra.render_demo`.
@@ -27,8 +25,8 @@ can reset the sample library. Use fictional names and data only.
    you. `/healthz` should return `ok`. Do not share log lines containing
    private values.
 
-The same settings are provided in [render.yaml](../render.yaml) for a
-Blueprint deployment from the merged repository. Use **one** setup method.
+You can also use the [Render Blueprint](../render.yaml) instead of manual setup.
+For an existing service, choose **Manual Deploy → Deploy latest commit**.
 
 ## How it works
 
@@ -46,14 +44,12 @@ headers. Visitors behind the same proxy can share request limits.
 
 ## Verify the deployment
 
-- Check **LIBRA 2.0** and **CGC Library**, both role views, mobile layout,
-  sample loans, returns, renewals, overdue charges, receipts and CSV downloads.
-- `/environment`, `/libraries` and `/register-library` must return 403.
-  Real login, signup and new libraries are tested locally in Production.
-- Add a fictional title, choose **Manual Deploy → Restart service**, and
-  check it disappears once the new process is serving traffic.
-  Repeat with **Manual Deploy → Deploy latest commit**. A reset on restart
-  or redeploy is expected. Refresh stale forms after a restart.
+- Open the dashboard as Prachi. Choose **Member** from the initials menu
+  to see Lavish's profile. Both accounts are fictional.
+- `/environment`, `/libraries` and `/register-library` return 403.
+  Sign-in and registration are only available in Production.
+- The sample library starts fresh after a restart or redeploy.
+  Reload any forms you had open.
 - [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes.
   The first visit can take around a minute. Free disks are temporary and
   free Render Postgres expires after 30 days. For persistent library records

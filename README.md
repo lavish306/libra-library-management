@@ -1,62 +1,56 @@
 # LIBRA 2.0 — Library Management System
 
-**[Open the live demo](https://libra-2-demo.onrender.com/)** · No login required.
-Use fictional data only. Everyone shares the demo, and changes are temporary.
-The first visit after 15 idle minutes can take about a minute.
+LIBRA helps a librarian answer three everyday questions: Which copies are
+available? Who borrowed a book? When is it due? Members can also look up
+books and check their own loans, returns and fines.
 
-LIBRA 2.0 helps colleges, schools and independent libraries manage catalogues,
-physical copies, members, loans, overdue fines and payments. Each library
-has its own name, accounts, records and borrowing policy.
+**[Try the live demo](https://libra-2-demo.onrender.com/)** · No password needed.
+If the demo is asleep, the first visit can take about a minute.
 
-The first local visit opens **CGC Library**, the demo library, without login.
-Explore 50 titles, 96 synthetic student members and an editable INR policy,
-or [register your own library](#start-a-real-library). This independent
-project does not represent institutional endorsement.
+## Screenshots
 
-![LIBRA 2.0 dashboard for the CGC Library demo](docs/dashboard.png)
+![CGC Library dashboard showing loans, returns and popular books](docs/dashboard.png)
+
+| Catalogue | Current loans | Member profile |
+| --- | --- | --- |
+| ![Search the catalogue](docs/catalogue.png) | ![Renew or return a copy](docs/loans.png) | ![Lavish's sample borrowing history](docs/member.png) |
+
+[Add a book](docs/book.png) · [View reports](docs/reports.png) · [Set up a library](docs/setup.png)
 
 ## Features
 
 - Search by title, author or ISBN. Track each physical copy separately.
-- Register members, issue books, renew once and record returns.
-- Calculate overdue charges and record full or partial payments.
-- View borrowing trends and export eight reports as CSV.
-- Manage separate libraries with their own accounts, catalogues and policies.
-
-[Catalogue](docs/catalogue.png) · [Loans](docs/loans.png) · [Reports](docs/reports.png) · [Register a library](docs/setup.png)
+- Register members and give librarians their own accounts.
+- Issue a book, renew it once or record its return.
+- Calculate overdue fines and record full or partial payments. LIBRA does not charge cards.
+- See borrowing trends and download eight reports as CSV files.
+- Run several libraries at one address. Each has its own name, accounts, catalogue and lending rules.
 
 ## Technology
 
-Python, Flask and Waitress serve HTML pages rendered with Jinja. SQLAlchemy
-connects to SQLite. The browser uses CSS, JavaScript and Chart.js. Pillow
-processes uploaded covers. No separate database server or Node build is required.
+Python, Flask and Waitress serve the application. SQLAlchemy connects to
+SQLite. Jinja renders the pages, with CSS and JavaScript for the interface.
+Chart.js draws the graphs. Pillow prepares uploaded book covers.
 
-## Install and run locally
+## Run locally
 
-Install 64-bit Python 3.11 or newer with `pip`, `venv` and SQLite 3.35+
-(tested locally on Python 3.15.2). Download and extract the source or run:
+Install Python 3.11 or newer with `pip`, `venv` and SQLite 3.35 or newer.
+Download the source from GitHub or clone it:
 
 ```sh
-git clone https://github.com/lavish306/library-management.git
-cd library-management
+git clone https://github.com/lavish306/libra-library-management.git
+cd libra-library-management
 ```
 
-Open a terminal in the project folder and choose your launcher:
+On Windows, run `.\start.bat`. On Linux or macOS, run `sh start.sh`.
+The launcher creates a virtual environment, installs the packages and
+opens [localhost](http://127.0.0.1:5050/). Press **Ctrl+C** to stop the server.
 
-| System | Command |
-| --- | --- |
-| Windows | Double-click `start.bat` or run `.\start.bat` |
-| Linux / macOS | `sh start.sh` |
+### Manual installation
 
-The launcher builds `.venv`, installs requirements on first use or when
-the list changes, starts Waitress on loopback, and opens the browser.
-Installing Python packages requires a package index or a prefilled local
-wheel cache. The desk works offline. Demo browsers request selected
-[sample covers](docs/collection.md) from Open Library when online;
-Production uses only local images. If no window opens, visit
-**http://127.0.0.1:5050/**. Stop with Ctrl+C.
+Use these commands instead of the launcher if you prefer to install the packages yourself.
 
-Manual alternative on Windows (PowerShell):
+**Windows (PowerShell)**
 
 ```powershell
 python -m venv .venv
@@ -64,7 +58,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-On Linux or macOS:
+**Linux or macOS**
 
 ```sh
 python3 -m venv .venv
@@ -72,107 +66,80 @@ python3 -m venv .venv
 .venv/bin/python main.py
 ```
 
-## Try the demo
+You need internet access to download packages. Once installed, the local
+app works offline. Some demo covers come from [Open Library](docs/collection.md).
 
-No demo password is needed. Use fictional details only. On a hosted demo
-everyone shares the same sample data and anyone can reset it. Library
-registration and real sign-in are available in Production, not in the public demo.
+### Register your own library
 
-1. Tap the initials at top right to switch between **Librarian** and
-   **Member**. Members can search available books and see their own profile,
-   due dates, history and payments. Try searching for “Grewal” or “Deep Learning”.
-   On desktop press `/`; on a phone tap the magnifier. Use the menu at top left
-   to navigate; close with ×, the backdrop or Escape. Tables become labelled cards.
-2. As Librarian, register a member under **Members**, then **Add book**. A title
-   can represent multiple copies. **Issue book** chooses an available copy;
-   the due date appears before checkout.
-3. Under **Loans**, renew once or return the book. **History** retains the
-   record. **Overdue** and **Fines** show real late days, daily rates and
-   outstanding amounts. **Pay** records a payment already received; it
-   does not charge a bank card.
-4. Choose a report and **Export CSV**. **Settings** manages policy and staff.
-5. **Reset demo data** at the bottom of the sidebar restores the sample
-   library, discarding all demo edits. Command-line equivalent inside
-   the activated environment: `python -m flask --app libra.app reset-demo`.
-   If upgrading from an older demo, back up any edits and reset once to load
-   the new seed. Startup never silently converts existing balances.
+1. On your local copy, choose **Demo mode → Confirm switch**.
+2. Choose **Register your library**. Enter the library name, first Librarian's
+   details, currency, loan period, borrowing limit and daily fine.
+3. Choose **Create library**. You'll be signed in to an empty library.
+4. Add a book and register a member. Open **Issue book** to lend a copy.
 
-## Start a real library
-
-Use **Demo mode → Confirm switch** on a trusted local computer. On the
-Production welcome screen, choose **Register your library** for first setup
-or **Create member account** to join the selected library as a Member. Returning users
-choose **Sign in**. Use **Register a new library** to set up a separate library
-at the same URL. Share its library ID so users can select it via **Choose a
-library**. The original library ID is `default`; existing accounts are unchanged.
-For setup, enter your own library name in the blank **Library name** field.
-It appears alongside LIBRA 2.0 in the workspace and browser title. Changing
-the name in Settings does not change the library ID. Enter the primary Librarian details,
-password, currency, checkout period, member limit and daily fine (zero
-disables new charges). INR is preselected; choose a different currency
-before issuing the first loan if needed. **Create library** signs you in
-immediately and opens an empty dashboard. After signing out, use your
-registered email and password on the ordinary production sign-in screen.
-Demo changes are never imported. After leaving Production, use **Choose a
-library** to return to an additional library by ID.
-Switching out logs the production account out. An expired browser cookie or
-a new browser returns to demo; switch again to sign in.
-
-The primary Librarian can create staff logins in **Settings → Add librarian**.
-Librarians create members under **Members → Register member**. A record without
-a password supports borrowing; use **Edit member → Set up or recover sign-in**
-to let that member choose a password. Use a unique email for each account.
-
-**My profile → Active sessions** shows your logins and signs out other devices.
-Signing out normally ends only the current session. Changing your password
-signs you out everywhere. **Forgot password?** uses an in-person code, not
-email. See [recovery and shared HTTPS access](docs/accounts.md).
-Keep the primary credentials secure. Protect the local OS account
-and back up production before upgrades.
+Use **Register a new library** for another collection. Share its ID with
+readers so they can **Choose a library** before signing in. The first
+library uses `default`. See [accounts and recovery](docs/accounts.md).
 
 ## Database and backups
 
-LIBRA creates SQLite files and applies numbered migrations automatically.
-The demo uses `instance/demo.sqlite`. The original library uses
-`instance/production.sqlite`. Each additional library has its own
-`instance/libraries/library-<id>/production.sqlite`. Uploaded thumbnails are
-stored in the database. Stop the server before copying the entire private
-data folder, including `session.key`, to secure backup storage.
+LIBRA creates the SQLite files and applies migrations automatically.
+No separate database server is required.
+
+| Location | Contents |
+| --- | --- |
+| `instance/demo.sqlite` | Local sample library |
+| `instance/production.sqlite` | First registered library |
+| `instance/libraries/library-<id>/production.sqlite` | One database per additional library |
+| `instance/session.key` | Private key used to sign browser sessions |
+
+Uploaded cover thumbnails are stored with the books. To back up your data,
+stop the server and copy the **whole private folder** to secure storage.
+See [how storage and backups work](docs/architecture.md).
+
+## Explore CGC Library
+
+The [public demo](https://libra-2-demo.onrender.com/) opens as **Prachi**,
+the Librarian. Open the initials menu and choose **Member** to see what
+**Lavish** can borrow. Both are fictional profiles. Try searching for a book,
+then check **My profile** for past loans.
+
+Everyone shares the public demo. Anyone can edit or reset it. Use sample
+details only. **Reset demo data** restores the sample collection and removes
+demo edits. It does not affect registered libraries.
 
 ## Deployment
 
-For a disposable demo on Render Free, follow the [Render guide](docs/hosting.md).
-The demo starts with fictional data each time the process starts. Render Free
-can lose local files on sleep, restart or redeploy. Never use this setup for
-real records. For shared access to a real library, see [HTTPS and persistent
-storage](docs/accounts.md).
+The public demo runs on Render Free. It sleeps after 15 idle minutes.
+Changes disappear on restart, redeploy or sleep. The demo does not accept
+real sign-ins or library registrations. For real records, use your own
+installation with private, persistent storage.
+
+[Host a demo on Render](docs/hosting.md) · [Share a library over HTTPS](docs/accounts.md#one-service-for-several-devices)
 
 ## Security
 
-Production uses password hashes, role checks, expiring login records and
-CSRF-protected forms. Member signup does not verify email ownership. Verify
-identity before lending or giving out a recovery code. Protect the host and
-backups: the SQLite files are not encrypted by the app. Never publish databases,
-keys, exports or private screenshots.
+Production uses password hashes, role checks, expiring sessions and
+protection against forged form submissions. Email addresses are not verified.
+Check a member's identity before lending or giving out a recovery code.
+LIBRA does not encrypt SQLite files. Keep databases, keys, backups and
+reports private.
 
-## Configuration and tests
+## Development
 
-- Default private storage: `instance/` (`demo.sqlite`, optional
-  `production.sqlite`, `session.key`). Never publish this directory.
-- `LIBRA_DATA`: absolute private storage directory. `LIBRA_PORT`: local
-  port. `LIBRA_NO_BROWSER=1`: suppress automatic launch.
-- Run tests in the activated environment: `python -m unittest discover -v`.
-- Browser checks: install Chrome and `python -m pip install playwright`, then
-  `python -m tests.mobile`. Use `--screenshots` to refresh sample captures without remote covers.
-  Both suites use temporary databases.
-- [Architecture and backups](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
-  · [Hosted demo](docs/hosting.md)
-- [Mobile dashboard](docs/mobile.png) · [Tablet](docs/tablet.png) · [Loans](docs/loans.png) · [Book entry](docs/book.png)
+Run `python -m unittest discover -v` in the activated environment.
+For browser tests, install Chrome and run `python -m pip install playwright`
+then `python -m tests.mobile`. Both suites use temporary databases.
+Use fictional records in examples and screenshots.
 
-## Author and license
+[Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
 
-Created by [lavish306](https://github.com/lavish306).
+## License
 
-Application code: [MIT](LICENSE). See `third_party/` for software/font notices
-and [sample collection and cover credits](docs/collection.md) for separate
-artwork licences. Never include private data or keys in a contribution.
+The application code uses the [MIT License](LICENSE). See the
+[third-party notices](third_party/) and [book cover credits](docs/collection.md)
+for the separate terms that apply to fonts, icons, charts and images.
+
+## Author
+
+[lavish306](https://github.com/lavish306)

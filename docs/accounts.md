@@ -7,20 +7,23 @@ stable identifier used to select it, even if the name changes in Settings.
 Use **Register a new library** to create another independent library at
 the same URL. Choose a unique library ID and share it with readers and staff.
 At **Choose a library**, enter that ID before signing in. The original
-library uses `default`; existing accounts keep their credentials. Each
+library uses `default`. Each
 library has its own accounts, catalogue, loans and recovery codes.
 
 The first Librarian in each library has staff-management permission.
 Use **Settings → Add librarian** for more staff. These Librarians
 can manage members but cannot add or reset staff. Use **Members → Register
-member** for readers. New readers can also choose **Create account** from
-the welcome or sign-in screen. Self-registration creates only a Member and
-signs them in immediately. It cannot claim an existing email or grant staff
-permissions. Email ownership is not verified; verify identity before lending.
+member** for readers. A member registered without a password can borrow
+books and use the recovery steps below to set up sign-in.
+
+New readers can choose **Create account** on the sign-in page. This creates
+a Member account and signs them in. It cannot grant staff access or claim
+an existing email. Check the reader's identity before lending. LIBRA does
+not verify email ownership.
 
 ## Assisted recovery
 
-1. Verify the person in person against a trusted library record. Do not rely on
+1. Check the reader's or staff member's identity against a trusted record. Do not rely on
    knowing a name or email. For a member open **Members → Edit**. For staff,
    a staff manager opens **Settings → Librarians → Manage**.
 2. Expand **Set up or recover sign-in**. Enter your own current password.
@@ -31,13 +34,10 @@ permissions. Email ownership is not verified; verify identity before lending.
    within 15 minutes. A replacement invalidates the old code. Successful
    recovery signs out all sessions of the recipient.
 
-No mail provider is configured. A sole staff manager cannot issue their own
-code; keep those credentials in a secure password manager. There is no default
-password or unauthenticated owner recovery. To add email delivery later,
-configure authenticated TLS delivery and a verified sender via a secret store,
-verify recipient addresses, and use a fixed HTTPS origin. Queue requests with
-uniform responses, throttle them, keep tokens out of logs, and consume a
-short-lived digest only on successful password submission, not on link preview.
+LIBRA does not send recovery emails. You cannot issue your own code.
+If you are the only staff manager, keep your credentials in a secure
+password manager. There is no default password or owner reset without
+another authorized staff manager.
 
 ## One service for several devices
 
@@ -52,8 +52,9 @@ launcher and use the same private `LIBRA_DATA` directory. Select
 internal hostname without scheme or port. This mode requires an initialized
 original library at startup, opens only Production, and rejects HTTP and
 Demo switches. Additional libraries are stored under `LIBRA_DATA/libraries/`.
-Back up this directory as well as the original database. For any public
-service, enforce storage quotas and registration limits at the proxy.
+Back up this directory as well as the original database. Anyone who can
+reach the service can register a library or join one as a member. Restrict
+access to your intended users and set limits on storage and registrations.
 
 Use a trusted same-host HTTPS reverse proxy with a valid certificate. Keep
 Waitress bound to loopback, preserve Host, strip incoming forwarding headers

@@ -2,24 +2,18 @@
 
 ## Sample records
 
-`libra/seed.py` is the source for the reset command. The demo has two
-librarians, 96 members, 50 titles and 271 individually tracked copies.
-Names are synthetic combinations, email addresses use reserved `.example`
-domains, and there are no sample phone numbers. On reset, a deterministic
-sequence of 938 loans and 104 receipts is dated relative to the local day.
-Overdues and amounts change as time passes. Demo policy: INR, 14 days,
-five loans per member, ₹5.00 per day late.
+CGC Library has 50 titles, 271 copies, two librarians and 96 members.
+Prachi and Lavish are the two profiles in the role menu. All sample
+accounts are fictional. Their addresses use the reserved `.example` domain.
 
-The 32 earlier titles remain. Two old ISBNs pointed to different books;
-the sample now uses [9780679775430](https://openlibrary.org/isbn/9780679775430)
-for *The Wind-Up Bird Chronicle* and
-[9780142424179](https://openlibrary.org/isbn/9780142424179) for
-*The Fault in Our Stars*. These corrections affect seeds, not production.
+Members can borrow up to five books for 14 days. Each overdue book costs
+₹5 per day. **Reset demo data** restores the catalogue and sample history
+using dates relative to today, so you can try returns and fine payments.
 
-## New shelf
+## Engineering and design books
 
-ISBN links below are bibliographic references, not artwork licences.
-Author lists, categories, years and publishers are stored with the seed.
+These links identify the editions in the catalogue. They do not grant
+permission to reuse cover artwork.
 
 | Textbook | Author(s), abbreviated here | ISBN-13 |
 | --- | --- | --- |
@@ -44,11 +38,9 @@ Author lists, categories, years and publishers are stored with the seed.
 
 ## Artwork notices
 
-Reviewed 15 Dec 2026. For each included image, the BCcampus book page
-identifies the **print** ISBN, author, edition, licence, image credits and
-cover URL. The cover text was inspected against these records. The three
-816 × 1056 JPEGs were resized without cropping and encoded as 224 × 290 WebP
-thumbnails. Textbook material is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+LIBRA includes three covers from BCcampus. The original JPEGs were resized
+without cropping and saved as 224 × 290 WebP thumbnails.
+Textbook material is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 separate photo terms are noted below. Artwork is outside the software MIT
 licence. Download for free from the [B.C. Open Collection](https://collection.bccampus.ca/).
 
@@ -66,27 +58,16 @@ licence. Download for free from the [B.C. Open Collection](https://collection.bc
   by Amador Loureiro, [Unsplash licence](https://unsplash.com/license).
   [Publisher image](https://opentextbc.ca/graphicdesign/wp-content/uploads/sites/42/2022/12/OTB098-01-Graphic-Design-and-Print-Production-Fundamentals-COVER-STORE.jpg).
 
-Keep credits with redistributed thumbnails. `libra/covers.py` restricts
-publisher matches to the recorded ISBN, author and title. A librarian's
-own uploaded cover takes priority.
+Keep these credits with redistributed thumbnails. A librarian's uploaded
+cover takes priority over the built-in image.
 
 ## Demo-only Open Library images
 
-The [Open Library Covers API](https://openlibrary.org/dev/docs/api/covers)
-serves medium thumbnails by ISBN using
-`https://covers.openlibrary.org/b/isbn/{ISBN}-M.jpg?default=false`.
-The first 12 matches were compared with the earlier private thumbnails.
-Of 47 candidate books, 43 had suitable images at review. The browser loads
-these lazily only for matching demo ISBN, title, author, year and publisher.
-See `libra/seed.py` for the edition records and cover URL matching.
-Copyright stays with the respective rights holders; API availability is
-not a redistribution licence. No commercial jacket files are bundled.
-Review rights separately before publishing screenshots.
+The demo loads some covers from [Open Library](https://openlibrary.org/dev/docs/api/covers).
+Your browser sends the sample ISBN and your IP address to Open Library
+or its Internet Archive image servers. It does not send the referring page.
+Production uses local images only.
 
-*Fluid Mechanics* and *The Little Book of Hygge* returned no usable image.
-*Modern Control Engineering* showed a title page and *The Power of Habit*
-an anniversary edition. These four have original typographic designs.
-Other failed loads leave a local monogram. The service may change or throttle
-images. Requests disclose the visitor's IP and sample ISBN to Open Library
-and its Internet Archive delivery hosts, without a referring page.
-Production does not make these requests.
+LIBRA also uses text covers and initials. Commercial cover images belong
+to their rights holders. Viewing a cover through Open Library does not
+give you permission to redistribute it.

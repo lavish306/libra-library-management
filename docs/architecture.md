@@ -1,93 +1,98 @@
-# LIBRA 2.0 — design and operations
+# How LIBRA works
 
-The product name and description come from `libra/__init__.py`. The
-workspace reads the selected library's name from `policy.name`. The Demo
-seed sets it to CGC Library; Production registration requires a name.
-Changing the display name does not rename the library ID or its database.
+`main.py` starts Waitress on `127.0.0.1:5050`. Set `LIBRA_PORT` to use
+another port or `LIBRA_NO_BROWSER=1` to skip opening a browser.
+`libra.app.create_app` configures Flask, storage, sessions and routes.
+The web app uses the `libra` package. The `library` folder contains the
+separate command-line code.
 
-`main.py` launches a local Waitress server. `libra.app:create_app` configures
-Flask, a private session key, trusted hosts, cookie flags, request limits and
-the allowed deployment. The earlier `library/` CLI modules remain as historical
-source and are never imported by the web application. The `libra` module
-and `LIBRA_*` environment variables retain their original names for upgrades.
+## Choosing a library
 
-## Request lifecycle
+| `LIBRA_DEPLOYMENT` | What the browser can open |
+| --- | --- |
+| `local` (default) | Demo and registered libraries on this computer |
+| `hosted-demo` | Only the shared sample library |
+| `shared-production` | Registered libraries over HTTPS, with no demo |
 
-1. Validate CSRF on POST. Local mode reads a signed session choice, default
-    demo. Hosted-demo and shared-production each pin one database and reject switching.
-   The client cannot submit a database path or select a database by query.
-2. Open one SQLAlchemy session on the selected engine. `access.py` authenticates
-   its user and checks the role. `services.py` validates mutations. Session
-   exit commits on success or rolls back on exception. Forms use 303 redirects.
-3. `views.py` builds presentation data. Member loan queries are scoped to the
-   signed-in ID and only aggregate availability is shown for other checkouts.
-   Jinja autoescapes output. `reports.py` shares the same report rows between
-   tables and full CSV downloads. Chart.js plots server-counted period buckets.
-   Catalogue searches use a bound Unicode case-folded filter, SQL pagination
-   and eager loading of only the selected page's stock and open checkouts.
+Each library has its own SQLite file. `policy.name` supplies the display
+name. Changing the name does not change the library ID or move the file.
+LIBRA uses the signed session to select the library. Requests cannot supply
+a database path. Additional libraries are created in a temporary directory
+and moved into place after setup succeeds.
 
-## Identity and access
+## From request to response
 
-Migration 003 requires SQLite 3.35 or later. It maps the old privileged role
-to Librarian, preserves the ability to manage staff for those accounts and
-restricts the role column to Librarian or Member. The person table stays in
-place, so identity keys, hashes, loan links, balances and contacts survive.
-Existing operational librarians must sign in again after the permissions
-change. They can now configure policy but cannot change other staff accounts.
-New staff receive operational permissions. Members have personal read access,
-catalogue browsing and self-service password changes only.
+1. Flask routes `/` and `/<page>` to `screen` in `libra/app.py`. Forms
+   include an action and a CSRF token. The server checks the token on POST.
+2. `access.py` checks the account and permissions. Members see their own
+   loans, fines and receipts. Only a Librarian with staff management
+   permission can manage other librarians.
+3. `services.py` checks lending rules and validates changes. SQLAlchemy
+   commits a successful transaction and rolls it back on an exception.
+   Most successful forms redirect to a fresh page.
+4. `views.py` prepares the page. The catalogue searches by title, author
+   and ISBN, then loads the copies for the current page. Jinja escapes HTML.
+   Chart.js draws the borrowing graph from counts supplied by the server.
+   `reports.py` uses the same rows for the screen and the full CSV download.
 
-First setup commits policy, primary Librarian, scrypt hash and a fresh
-random login token in one transaction. Only after commit is the prior cookie
-state cleared and a fresh production session bound to that token with a new
-CSRF value. Subsequent sign-ins require valid credentials; logout and leaving
-production revoke the server token. Demo role switching has no production path.
-SameSite Strict and HttpOnly apply locally; hosted modes also require Secure.
-Migration 004 adds a session lookup index and a recovery table containing
-one expiring code digest per recipient and the issuing Librarian's ID.
-Redemption, password replacement and session invalidation share a single
-immediate transaction. See [accounts and shared access](accounts.md).
+## Records and lending rules
 
-## Schema
+| Tables | Purpose |
+| --- | --- |
+| `policy` | One library name, currency, loan period, borrowing limit and daily fine |
+| `person` | Contact details, role, staff permissions, account status and optional password hash. Email is unique within the library. |
+| `login`, `attempt`, `recovery` | Sessions, failed sign-ins and a single expiring recovery code digest per recipient |
+| `book`, `copy` | A title and its individual copies. A book can have an ISBN and an uploaded cover thumbnail. |
+| `loan` | Links a member to a copy. Stores issue, due, renewal and return dates and the daily rate at checkout. |
+| `payment` | One receipt per payment, linked to a loan |
 
-- One `policy` row per initialized library. `person` contains contact details,
-  unique case-insensitive email, role, membership date/status and optional
-  password hash. `login` and `attempt` store session and throttle state.
-- `book` contains bibliographic information and optional unique normalized
-  ISBN. `copy` is physical stock. Active inventory excludes archived titles.
-  A copy is available iff no open loan references it. Physical inventory can
-  grow; archive a title to retire it. Delete only never-loaned titles.
-- `loan` links member and copy and records issue, due, renewal and return
-  dates. A partial unique index prohibits two open loans on a copy. Renewals
-  add the current loan period to the original due date, once, for active
-  members on or before the due date. Dates use the machine's local calendar.
-- Each late loan is its own fine record. The rate at issue is immutable.
-  Charge = `max(0, (return date or today) − due date in days) × daily cents`.
-  Payment rows are dated receipts linked to that loan. Remaining balance
-  subtracts every receipt. Late open loans continue to accrue. Currency locks
-  at first issue. All supported currencies use two fractional digits.
-  INR defaults to Indian grouping. Dates are displayed as DD MMM YYYY;
-  CSV amounts are machine-readable decimals with currency in the column name.
+A copy is available when it has no open loan. A unique index prevents two
+open loans on one copy. A member with an active account can renew once,
+up to and including the due date. The renewal adds the current loan period
+to the due date. Dates follow the server's calendar.
 
-SQLite foreign keys are enabled per connection. Transactions use `BEGIN
-IMMEDIATE`, serializing check-and-write operations, including bootstrap and
-reset. This favors correctness on small installations over concurrency.
-Dashboard/report processing loads records in memory; test scale before rollout.
+Only titles with no loan history can be deleted. Return outstanding copies
+before archiving a title. Archiving keeps its history.
 
-## Migration and backup procedure
+The balance is **days late × the rate at checkout − payments**. It cannot
+accrue before the due date and stops growing on return. For example, three
+late days at ₹5 cost ₹15. A ₹6 payment leaves ₹9. Amounts are stored as
+whole minor units, such as paise. Currency is locked after the first loan.
 
-Each file has a distinct SQLite application ID. `db.py` checks it before
-applying numbered SQL files in `libra/migrations` against `PRAGMA user_version`.
-New versions append one contiguous `NNN.sql`; use simple semicolon-delimited
-statements without embedded semicolons. Test upgrades on a private backup.
-A newer schema or mode mismatch blocks opening. Production migrations run
-only when that environment is entered.
+## Sessions and security
 
-Stop all processes using the installation. Copy the whole private data
-directory to encrypted, access-controlled storage. Keep the installed code
-version with the backup. To restore, stop the server, retain the current
-directory separately, restore the complete matching backup to a private
-directory and point `LIBRA_DATA` there. Verify login, inventory and receipts.
-For a recovery that must invalidate existing cookies, move the restored
-`session.key` aside while stopped so startup creates a new random key.
-Do not exchange individual database files between modes.
+The first setup saves the policy, Librarian, password hash and login together.
+Production uses Werkzeug's salted scrypt hashes. The signed cookie refers to
+a server-side login that expires after eight hours. Sign-out revokes that
+login. Changing a password or using a recovery code revokes all logins for
+that account. See [accounts and recovery](accounts.md).
+
+Cookies use HttpOnly and SameSite Strict. Hosted modes also require Secure.
+Login failures are counted per email in SQLite. Additional request limits
+are kept in memory per process. Cover uploads are limited to 500 KB. Pillow
+checks the image and saves a small JPEG instead of the original file.
+
+## Storage, upgrades and backups
+
+`LIBRA_DATA` selects a private folder. The default is `instance/`.
+`libra/db.py` enables foreign keys and uses `BEGIN IMMEDIATE` to keep
+simultaneous changes in order. Even reads can delay other requests.
+Dashboard and report queries can load many rows into memory. Test with
+your expected collection size before sharing the service.
+
+Each database is checked when opened. SQLite's `application_id` separates
+Demo from Production, not one Production library from another.
+`user_version` tracks applied scripts in `libra/migrations/`. A newer
+schema or a mode mismatch stops the application from opening the file.
+Migration 003 needs SQLite 3.35 or newer. Add migrations in numeric order
+and avoid embedded semicolons. Test upgrades on private copies first.
+
+1. Stop all processes using the data folder. Back up the entire folder,
+   including `libraries/` and `session.key`, to encrypted storage. Keep
+   the matching software version. CSV exports are not complete backups.
+2. To restore, keep the current folder intact. Restore the backup to a
+   separate private directory and point `LIBRA_DATA` there. Never swap
+   individual database files between libraries.
+3. To invalidate old browser cookies, move the restored signing key to
+   secure storage while stopped. LIBRA creates a new one on startup.
+4. Start privately and check sign-in, stock, loans and receipts in every library.
