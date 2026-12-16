@@ -1,7 +1,7 @@
 {% macro metric(label,value,info,iconname,tone,path) %}
 <a class="panel metric {{tone}}" href="/{{path}}"><div><span>{{icon(iconname)}}</span>{{label}}</div><strong>{{value}}</strong><small>{{info}}</small></a>
 {% endmacro %}
-{% if staff and (not catalogue or not members) %}<p class="notice">Welcome to {{g.policy.name}}. Add a book and register your first member to start issuing loans.</p>{% endif %}
+{% if staff and (not catalogue or not members) %}<p class="notice">Welcome to {{g.policy.name}}. {% if not catalogue and not members %}Add a book and register a member{% elif not catalogue %}Add your first book{% else %}Register your first member{% endif %} to start lending.</p>{% endif %}
 <section class="metrics">
 {% set overdue_path='overdue' if staff else 'loans?status=overdue' %}
 {{metric('Total books',catalogue|length,copies|string+' copies across these titles','library-big','orange','catalogue')}}

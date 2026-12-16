@@ -63,6 +63,8 @@ def check(browser, folder, mode):
                 assert page.title() == "Dashboard · CGC Library · LIBRA 2.0"
                 assert page.locator(".brand-label").text_content() == "LIBRA 2.0"
                 assert page.locator(".institution strong").text_content() == "CGC Library"
+                assert page.locator(".account summary").get_attribute("aria-label") == "Profile: Prachi, Librarian"
+                assert "Changes are public and temporary" in page.locator(".public").inner_text()
                 assert page.locator("canvas").evaluate("c=>c.clientWidth>200 && c.height>0")
                 assert page.locator("a[href='/environment']").count() == 0
                 if width == 1440:
@@ -178,6 +180,7 @@ def check(browser, folder, mode):
             submit("Member")
             assert page.locator("a[href='/settings']").count() == 0
             visit("profile", "member")
+            assert page.locator("main .panel h2").first.inner_text() == "Lavish"
             visit("loans")
             visit("fines")
         else:
@@ -220,7 +223,7 @@ def check(browser, folder, mode):
             visit("edit-member")
             submit("Save profile", name="Arjun Kumar", email="arjun@college.example")
             visit("edit-book")
-            submit("Save book", title="Test Title", author="Test Author", category="Engineering")
+            submit("Save book", title="The Art of Bridges", author="Mira Sen", category="Engineering")
             visit("members")
             page.locator("a.identity").filter(has_text="Arjun Kumar").click()
             page.locator('a[href^="/issue?member="]').click()
@@ -230,14 +233,14 @@ def check(browser, folder, mode):
                 page.screenshot(path="docs/issue-selected.png")
             submit("Issue book")
             visit("member?id=2", "issue-profile")
-            assert "Test Title" in page.locator("tbody").inner_text()
+            assert "The Art of Bridges" in page.locator("tbody").inner_text()
             visit("history", "issue-history")
             assert "Arjun Kumar" in page.locator("tbody").inner_text()
             visit("loans")
             accept_dialogs = False
             page.get_by_role("button", name="Return", exact=True).first.click()
             assert page.locator("form[aria-busy]").count() == 0
-            assert "Test Title" in page.locator("tbody").inner_text()
+            assert "The Art of Bridges" in page.locator("tbody").inner_text()
             accept_dialogs = True
             submit("Return")
             page.get_by_text("Book returned.", exact=True).wait_for()
@@ -325,7 +328,7 @@ def check(browser, folder, mode):
             page.get_by_text("Your library ID is north-campus", exact=False).wait_for()
             visit("catalogue")
             assert page.title() == "Catalogue · North Campus Library · LIBRA 2.0"
-            assert "Test Title" not in page.locator("main").inner_text()
+            assert "The Art of Bridges" not in page.locator("main").inner_text()
             visit("settings")
             long_name = "North Campus " + "A" * 137
             submit("Save settings", library=long_name)
@@ -337,7 +340,7 @@ def check(browser, folder, mode):
             submit("Sign in", email="priya@college.example", password=password)
             visit("catalogue")
             assert page.title() == "Catalogue · Green Valley Library · LIBRA 2.0"
-            assert "Test Title" in page.locator("main").inner_text()
+            assert "The Art of Bridges" in page.locator("main").inner_text()
             print("Multiple library registration and separate catalogues passed")
             print("Production onboarding and mobile circulation passed")
         assert not errors, errors

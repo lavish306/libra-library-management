@@ -97,8 +97,8 @@
 <form method="post" class="panel grid">{{token('settings')}}{{settings(g.policy)}}<small class="wide">Changes apply to new loans. Currency locks after your first checkout.</small><button>Save settings</button></form>
 {% if g.user.manages_staff %}<div class="bar"><h2>Librarians</h2><a class="btn" href="/account">Add librarian</a></div>
 <div class="panel">{% for u in users if u.role!='Member' %}<div class="row"><span>{{u.name}} · {{u.role}} {{'· Inactive' if not u.active}}</span><a href="/account?id={{u.id}}">Manage</a></div>{% endfor %}</div>
-{% endif %}<p>Manage member sign-in from individual member profiles.</p>
+{% endif %}{% if not g.demo %}<p>To help a member sign in, open their profile and choose Edit member.</p>{% endif %}
 {% elif page=='reports' %}{% include 'reports.html' %}{% endif %}
-{% if pages is defined %}<div class="pager"><small>{{count}} records · Page {{current}} of {{pages}}</small>
+{% if pages is defined %}<div class="pager"><small>{{count}} {{'record' if count==1 else 'records'}} · Page {{current}} of {{pages}}</small>
 {% if current>1 %}<a href="{{page_link(current-1)}}">Previous</a>{% endif %}
 {% if current<pages %}<a href="{{page_link(current+1)}}">Next</a>{% endif %}</div>{% endif %}

@@ -33,7 +33,7 @@
 {{link('history','history','History')}}{{link('fines','wallet','Fines')}}
 {% if staff %}<small>Management</small>{{link('reports','chart-no-axes-combined','Reports')}}{{link('settings','settings-2','Settings')}}{% endif %}
 </nav>
-<footer>{% if g.demo %}<strong>{{icon('flask-conical')}} Demo mode</strong><p>{{'Public sample data. Only enter fictional details.' if g.hosted else "You're exploring sample data."}}</p>
+<footer>{% if g.demo %}<strong>{{icon('flask-conical')}} Demo mode</strong><p>{{'Anyone can edit or reset this demo.' if g.hosted else "You're exploring sample data."}}</p>
 {% if staff %}{{submit('reset','','Reset demo data','Restore the sample library? All demo changes will be lost.','plain')}}{% endif %}
 {% endif %}
 {% if not g.hosted %}<a href="/environment">{{icon('arrow-left-right')}} Switch environment</a>{% endif %}
@@ -54,7 +54,7 @@
 {% else %}{{submit('logout','','Sign out')}}{% endif %}</div></details></div>
 </header>
 <main id="content">
-{% if g.hosted and g.demo %}<p class="notice public">Shared demo · Use fictional details only. Anyone can edit or reset records. Changes may disappear on restart.</p>{% endif %}
+{% if g.hosted and g.demo %}<p class="notice public">Demo · Explore {{product_name}} with sample data. Changes are public and temporary. Please leave out personal details.</p>{% endif %}
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<div class="notice feedback {{kind}}{{' toast' if page=='dashboard'}}" role="{{'alert' if kind=='error' else 'status'}}">{{msg}}{% if page=='dashboard' %}<button type="button" class="plain" data-dismiss-toast aria-label="Dismiss notification">{{icon('x')}}</button>{% endif %}</div>{% endfor %}
 <div class="intro"><div>
 {% if page=='dashboard' %}<h1>Good {{greeting}}, {{g.user.name.split()[0]}}<em>.</em></h1><div class="date">{{icon('calendar-days')}} {{today.strftime('%A, %d %b %Y')}}</div>

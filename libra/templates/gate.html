@@ -9,7 +9,7 @@
 {% if gate=='environment' %}
 <h1>Switch to {{'production' if g.demo else 'demo mode'}}?</h1>
 {% if g.demo %}<p>Continue to create an account, sign in or set up a new library.</p>{% endif %}
-<p>{% if g.get('demo_name') %}{{g.demo_name}} demo records{% else %}Demo records{% endif %} stay in a separate database and never transfer. Switching signs you out. Existing production records are preserved.</p>
+<p>{% if g.get('demo_name') %}The sample records in {{g.demo_name}} stay in the demo.{% else %}Switching signs you out. Your library records stay in Production.{% endif %}</p>
 <form method="post">{{token('switch')}}<button>Confirm switch</button> &nbsp; <a href="/">Cancel</a></form>
 {% elif gate=='welcome' %}
 <h1>Welcome to Production</h1>
@@ -39,7 +39,7 @@
 <a class="btn" href="/register">Register your library</a>
 {% elif gate in ['setup','register-library'] %}
 <h1>{{'Register a new library' if gate=='register-library' else 'Set up your library'}}</h1>
-<p>Register the first librarian. You’ll be signed in when setup is complete.</p>
+<p>Create your library and its first Librarian account. You'll be signed in automatically.</p>
 <form method="post" class="grid">{{token('create-library' if gate=='register-library' else 'setup')}}
 {% if gate=='register-library' %}
 {{field('library_id','Library ID',attrs='maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false"')}}
@@ -58,7 +58,7 @@
 <h1>Recovery code</h1>
 <p>Give this code privately to {{target.name}} ({{target.email}}) after verifying their identity. It replaces any previous code and expires in 15 minutes.</p>
 <label>Single-use code<input readonly value="{{code}}" autocomplete="off"></label>
-<p>They can enter it under Sign in → Forgot password on their own device. Close this screen after handoff.</p>
+<p>Ask them to choose Sign in → Forgot password? on their device. Close this screen once they have the code.</p>
 <a class="btn" href="/">Done</a>
 {% else %}
 <h1>Sign in</h1><p>Sign in to <strong>{{g.policy.name}}</strong> (library ID: {{g.library}}).</p><form method="post">{{token('login')}}{{field('email','Email','','email',true,'autocomplete="username"')}}{{field('password','Password','','password',true,'autocomplete="current-password"')}}<button>Sign in</button></form>

@@ -413,6 +413,31 @@ class Web(unittest.TestCase):
         )
         self.assertFalse((self.path / "production.sqlite").exists())
 
+    def test_demo_profiles_and_history_after_reset(self):
+        def check_profiles():
+            self.assertIn("Profile: Prachi, Librarian", self.client.get("/").text)
+            self.assertIn("<h2>Prachi</h2>", self.client.get("/profile").text)
+            self.assertIn("Lavish", self.client.get("/members?q=Lavish").text)
+            history = self.client.get("/history?q=Lavish").text
+            self.assertIn('/member?id=3', history)
+            self.assertIn("Lavish", self.client.get("/reports?report=borrowing&csv=1").text)
+            self.assertIn("Profile: Lavish, Member", self.post("role", role="Member").text)
+            self.assertIn("<h2>Lavish</h2>", self.client.get("/profile").text)
+            self.assertEqual(self.client.get("/members").status_code, 403)
+            self.post("role", role="Librarian")
+            with transaction(self.engines["demo"]) as db:
+                self.assertTrue(db.get(Person, 1).manages_staff)
+                member = db.get(Person, 3)
+                self.assertFalse(member.manages_staff)
+                return [(loan.copy_id, loan.issued) for loan in member.loans]
+
+        loans = check_profiles()
+        self.assertTrue(loans)
+        self.post("member", id=3, name="Guest", email="guest@college.example", active="yes")
+        self.assertIn("Guest", self.client.get("/member?id=3").text)
+        self.post("reset")
+        self.assertEqual(check_profiles(), loans)
+
     def test_restart_and_reset(self):
         self.post("book", title="Persistent record", author="Staff", category="Test", copies=2)
         app = create_app(self.path, "local")
@@ -501,10 +526,10 @@ class Web(unittest.TestCase):
 
     def test_localisation_and_reconciliation(self):
         landing = self.client.get("/").text
-        for value in ("Ananya Kapoor", "CGC Library", "LIBRA 2.0", date.today().strftime("%d %b %Y"), "₹"):
+        for value in ("Prachi", "CGC Library", "LIBRA 2.0", date.today().strftime("%d %b %Y"), "₹"):
             self.assertIn(value, landing)
         self.assertNotIn("Admin", landing)
-        self.assertIn("Aarav Sharma", self.client.get("/members?q=Aarav").text)
+        self.assertIn("Lavish", self.client.get("/members?q=Lavish").text)
         self.assertEqual(money(123456789, "INR"), "₹12,34,567.89")
         self.assertEqual(money(123456789, "USD"), "$1,234,567.89")
 
