@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: libra-2-demo
+    runtime: python
+    plan: free
+    branch: main
+    autoDeployTrigger: 'off'
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -m libra.render_demo
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.10"

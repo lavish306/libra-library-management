@@ -1,0 +1,11 @@
+{% if activity_items %}
+<ul class="activity-list">
+{% for day,action,l in activity_items %}
+<li class="row">
+  <span class="event {{action.split()[0]}}">{{icon('corner-down-left' if action=='Returned' else 'arrow-up-right' if action=='Issued' else 'circle-check')}}</span>
+  <div><strong>{{l.member.name if staff else 'You'}}</strong> {{action|lower}} {{'for' if action.startswith('Paid')}} <a href="/book?id={{l.copy.book.id}}">{{l.copy.book.title}}</a></div>
+  <small>{{'Today' if day==today else day|day}}</small>
+</li>
+{% endfor %}
+</ul>
+{% else %}<p>Circulation activity will appear here.</p>{% endif %}

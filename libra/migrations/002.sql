@@ -1,0 +1,3 @@
+CREATE TABLE login(token TEXT PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES person, expires INTEGER NOT NULL);
+CREATE TABLE attempt(id INTEGER PRIMARY KEY, email TEXT NOT NULL, stamp INTEGER NOT NULL);
+CREATE INDEX attempts ON attempt(stamp);
