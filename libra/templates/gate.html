@@ -1,0 +1,72 @@
+{% from 'forms.html' import field,token,settings,credentials %}
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% set titles={'login':'Sign in','signup':'Create account','setup':'Register a library','register-library':'Register a new library','libraries':'Choose a library','environment':'Switch environment','recovery':'Forgot password','code':'Recovery code','unregistered':'No library registered'} %}
+<meta name="description" content="{{product_name}} · {{product_description}}">
+<title>{{titles.get(gate,gate|title)}} · {% if g.get('policy') %}{{g.policy.name}} · {% elif g.get('demo_name') %}{{g.demo_name}} · {% endif %}{{product_name}}</title><link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css">
+<body class="gate"><main class="panel">
+<div class="gate-brand"><img width="30" height="28" src="/static/mark.svg" alt=""><span>{{product_name}}<small>{{product_description}}</small></span><span class="mode">{{'Demo mode' if g.demo and gate not in ['libraries','register-library'] else 'Production'}}</span></div>
+{% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="feedback" role="{{'alert' if kind=='error' else 'status'}}">{{msg}}</p>{% endfor %}
+{% if gate=='environment' %}
+<h1>Switch to {{'production' if g.demo else 'demo mode'}}?</h1>
+{% if g.demo %}<p>Continue to create an account, sign in or set up a new library.</p>{% endif %}
+<p>{% if g.get('demo_name') %}{{g.demo_name}} demo records{% else %}Demo records{% endif %} stay in a separate database and never transfer. Switching signs you out. Existing production records are preserved.</p>
+<form method="post">{{token('switch')}}<button>Confirm switch</button> &nbsp; <a href="/">Cancel</a></form>
+{% elif gate=='welcome' %}
+<h1>Welcome to Production</h1>
+<p>{% if registered %}New to {{g.policy.name}}? Create a member account or sign in with your existing account.{% else %}Register your library to get started. If you already have an account, choose Sign in.{% endif %}</p>
+<div class="actions"><a class="btn{{' secondary' if registered}}" href="/register">{{'Create member account' if registered else 'Register your library'}}</a>
+<a class="btn{{' secondary' if not registered}}" href="/login">Sign in</a></div>
+<p><a href="/register-library">Register a new library</a> · <a href="/libraries">Choose a library</a></p>
+{% elif gate=='libraries' %}
+<h1>Choose a library</h1>
+<p>Enter the library ID provided by your Librarian. Use <strong>default</strong> for the original library.</p>
+<form method="post">{{token('select-library')}}
+{{field('library_id','Library ID',attrs='maxlength="40" spellcheck="false"')}}
+<button>Continue to sign in</button></form>
+<p><a href="/register-library">Register a new library</a></p>
+{% elif gate=='signup' %}
+<h1>Create account</h1>
+<p>Join {{g.policy.name}} as a member to browse books and track your loans.</p>
+<form method="post" class="grid">{{token('signup')}}
+{{field('name','Full name',attrs='autocomplete="name" maxlength="150"')}}
+{{field('email','Email','','email',true,'autocomplete="email" maxlength="150"')}}
+{{credentials()}}<button>Create account</button></form>
+<p>Already have an account? <a href="/login">Sign in</a></p>
+<p><a href="/register-library">Register a new library instead</a> · <a href="/libraries">Choose a library</a></p>
+{% elif gate=='unregistered' %}
+<h1>No library registered yet</h1>
+<p>Register your library and create the first Librarian account before signing in.</p>
+<a class="btn" href="/register">Register your library</a>
+{% elif gate in ['setup','register-library'] %}
+<h1>{{'Register a new library' if gate=='register-library' else 'Set up your library'}}</h1>
+<p>Register the first librarian. You’ll be signed in when setup is complete.</p>
+<form method="post" class="grid">{{token('create-library' if gate=='register-library' else 'setup')}}
+{% if gate=='register-library' %}
+{{field('library_id','Library ID',attrs='maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false"')}}
+<small class="wide">Choose a unique ID, such as north-campus. Share it with staff and members so they can sign in to this library.</small>
+{% endif %}
+{{field('name','Librarian name')}}{{field('email','Librarian email','','email')}}{{credentials()}}{{settings(none)}}
+<button>Create library</button></form><p><a href="/libraries">Choose an existing library</a></p>
+{% elif gate=='recovery' %}
+<h1>Forgot password?</h1>
+<p>Ask your Librarian to verify your identity and give you a private recovery code. Staff should contact the primary Librarian. Codes expire after 15 minutes and work once.</p>
+<form method="post" class="grid">{{token('recover')}}
+<label class="wide">Recovery code<input type="password" name="code" maxlength="128" autocomplete="one-time-code" required></label>
+{{credentials()}}<button>Reset password</button></form>
+<p>Resetting your password signs you out everywhere.</p><a href="/login">Back to sign in</a>
+{% elif gate=='code' %}
+<h1>Recovery code</h1>
+<p>Give this code privately to {{target.name}} ({{target.email}}) after verifying their identity. It replaces any previous code and expires in 15 minutes.</p>
+<label>Single-use code<input readonly value="{{code}}" autocomplete="off"></label>
+<p>They can enter it under Sign in → Forgot password on their own device. Close this screen after handoff.</p>
+<a class="btn" href="/">Done</a>
+{% else %}
+<h1>Sign in</h1><p>Sign in to <strong>{{g.policy.name}}</strong> (library ID: {{g.library}}).</p><form method="post">{{token('login')}}{{field('email','Email','','email',true,'autocomplete="username"')}}{{field('password','Password','','password',true,'autocomplete="current-password"')}}<button>Sign in</button></form>
+<p><a href="/forgot-password">Forgot password?</a></p>
+<p>New here? <a href="/register">Create account</a></p>
+<p><a href="/libraries">Choose a different library</a> · <a href="/register-library">Register a new library</a></p>
+{% endif %}
+{% if not g.shared and gate not in ['environment','code'] %}
+<p><a href="{{'/' if g.demo else '/environment'}}">{{'Back to Demo mode' if g.demo else 'Switch back to Demo mode'}}</a></p>
+{% endif %}
+</main><script src="/static/ui.js"></script></body></html>

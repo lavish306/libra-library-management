@@ -1,0 +1,5 @@
+<form class="filters">
+<select name="report" aria-label="Report" data-change>{% for key,name in choices.items() %}<option value="{{key}}" {{'selected' if key==kind}}>{{name}}</option>{% endfor %}</select>
+<a class="btn secondary" href="/reports?report={{kind}}&csv=1">{{icon('download')}} Export CSV</a></form>
+<div class="panel scroll"><table><thead><tr>{% for label in headings %}<th>{{label}}</th>{% endfor %}</tr></thead>
+<tbody>{% for record in visible %}<tr>{% for value in record %}<td>{{value}}</td>{% endfor %}</tr>{% else %}{{empty(headings|length)}}{% endfor %}</tbody></table></div>

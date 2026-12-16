@@ -1,0 +1,18 @@
+{% macro token(action) -%}
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="action" value="{{action}}">
+{%- endmacro %}
+{% macro field(key,label,value='',type='text',required=true,attrs='') %}
+<label>{{label}}<input name="{{key}}" type="{{type}}" value="{{value if value!=none else ''}}" {{'required' if required}} {{attrs|safe}}></label>
+{% endmacro %}
+{% macro credentials(required=true) %}
+{{field('password','Password' if required else 'New password (optional)','','password',required,'minlength="12" maxlength="128" autocomplete="new-password"')}}
+{{field('confirm','Confirm password','','password',required,'autocomplete="new-password"')}}
+<small class="wide">Use at least 12 characters including a letter, number and symbol.</small>
+{% endmacro %}
+{% macro settings(p) %}
+{{field('library','Library name',p.name if p else '',attrs='maxlength="150" placeholder="Enter your library name"')}}{{field('contact','Library contact (optional)',p.contact,required=false)}}
+<label>Currency<select name="currency">{% for c in ['INR','USD','GBP','EUR','CAD','AUD'] %}<option {{'selected' if (p.currency if p else 'INR')==c}}>{{c}}</option>{% endfor %}</select></label>
+{{field('days','Loan period (days)',p.days or 14,'number',true,'min="1" max="365"')}}
+{{field('limit','Loans per member',p.ceiling or 5,'number',true,'min="1" max="100"')}}
+{{field('rate','Daily overdue fine',p.rate/100 if p else 5,'number',true,'min="0" step=".01" inputmode="decimal"')}}
+{% endmacro %}

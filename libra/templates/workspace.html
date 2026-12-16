@@ -1,0 +1,68 @@
+{% from 'forms.html' import field,token,settings,credentials %}
+{% macro icon(name) -%}<svg aria-hidden="true"><use href="/static/icons.svg#{{name}}"></use></svg>{%- endmacro %}
+{% macro cover(b) -%}
+<span class="cover tile tone{{b.cover_tone}}" aria-hidden="true"><span>{{b.monogram}}</span>
+{% if b.isbn in designed_covers %}<span class="edition">{{b.title}}<small>{{b.author}}</small></span>{% endif %}
+{% set image = b.cover if b.cover and b.cover.startswith('data:image/') else '/static/covers/'+b.jacket.file if b.jacket else sample_cover(b) if g.demo else none %}
+{% if image %}<img width="36" height="51" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="{{image}}">{% endif %}</span>
+{%- endmacro %}
+{% macro title(b) %}<a class="identity" href="/book?id={{b.id}}">{{cover(b)}}<span>{{b.title}}<small>{{b.author}}</small></span></a>{% endmacro %}
+{% macro link(p,i,label,count=0) %}
+<a href="/{{p if p!='dashboard'}}" class="{{'current' if page==p}}" title="{{label}}" {{'aria-current=page' if page==p}}>{{icon(i)}}<span class="nav-label">{{label}}</span>{% if count %}<b class="badge">{{count}}</b>{% endif %}</a>
+{% endmacro %}
+{% macro submit(action,id,label,confirm='',style='secondary') %}
+<form method="post" class="inline" {% if confirm %}data-confirm="{{confirm}}"{% endif %}>{{token(action)}}<input type="hidden" name="id" value="{{id}}"><button class="{{style}}">{{label}}</button></form>
+{% endmacro %}
+{% macro avatar(u) %}<span class="avatar">{{u.name[0]}}{{u.name.split()[-1][0] if ' ' in u.name}}</span>{% endmacro %}
+{% set names={'dashboard':'Dashboard','loans':'Current loans','edit-book':'Edit book' if book else 'Add book','edit-member':'Edit member' if person else 'Register member','issue':'Issue book','history':'Borrowing history','account':'Manage account','pay':'Record payment','member':'Member profile','profile':'My profile','book':'Book details','fines':'Fines & payments'} %}
+{% set heading=names.get(page,page|title) %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="{{product_name}} · {{product_description}}">
+<title>{{heading}} · {{g.policy.name}} · {{product_name}}</title><link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css">
+{% if page=='dashboard' %}<link rel="stylesheet" href="/static/dashboard.css"><script defer src="/static/chart.js"></script>{% endif %}<script defer src="/static/ui.js"></script></head>
+<body{% if page=='dashboard' %} class="dashboard-page"{% endif %}><a class="skip" href="#content">Skip to content</a>
+<aside id="menu" aria-label="Library navigation">
+<div class="brand-row"><a class="brand" href="/"><img width="32" height="32" alt="" src="/static/mark.svg"><span class="brand-label">{{product_name}}</span></a>
+<button id="close-menu" class="plain" aria-label="Close menu">{{icon('x')}}</button></div>
+<div class="institution">{{icon('landmark')}}<strong>{{g.policy.name}}</strong></div>
+<nav><small>Workspace</small>
+{{link('dashboard','layout-dashboard','Dashboard')}}{{link('catalogue','library-big','Catalogue')}}
+{% if staff %}{{link('members','users','Members')}}{% else %}{{link('profile','user','My profile')}}{% endif %}
+<small>Circulation</small>
+{{link('loans','book-open-check','Loans' if staff else 'My loans')}}{% if staff %}{{link('overdue','clock-3','Overdue',overdue_count)}}{% endif %}
+{{link('history','history','History')}}{{link('fines','wallet','Fines')}}
+{% if staff %}<small>Management</small>{{link('reports','chart-no-axes-combined','Reports')}}{{link('settings','settings-2','Settings')}}{% endif %}
+</nav>
+<footer>{% if g.demo %}<strong>{{icon('flask-conical')}} Demo mode</strong><p>{{'Public sample data. Only enter fictional details.' if g.hosted else "You're exploring sample data."}}</p>
+{% if staff %}{{submit('reset','','Reset demo data','Restore the sample library? All demo changes will be lost.','plain')}}{% endif %}
+{% endif %}
+{% if not g.hosted %}<a href="/environment">{{icon('arrow-left-right')}} Switch environment</a>{% endif %}
+{% if not g.demo or not g.hosted %}<a href="/libraries">Choose a library</a><a href="/register-library">Register a new library</a>{% endif %}</footer>
+</aside>
+<div class="shade"></div>
+<div class="shell">
+<header><button id="toggle" class="plain" aria-controls="menu" aria-expanded="false" aria-label="Menu">{{icon('menu')}}</button>
+{% if page=='dashboard' %}<button id="collapse-menu" class="secondary" type="button" aria-controls="menu" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">{{icon('menu')}}</button>{% endif %}
+<a class="compact-brand" href="/"><img width="24" height="24" src="/static/mark.svg" alt=""><span>{{product_name}}<small title="{{g.policy.name}}">{{g.policy.name}}</small></span></a>
+<button class="plain" type="button" id="search-toggle" aria-label="Search books" aria-expanded="false" aria-controls="search">{{icon('search')}}</button>
+<form action="/catalogue" class="search" id="search">{{icon('search')}}<input name="q" type="search" placeholder="Search books, authors, ISBN…" aria-label="Search catalogue"><kbd>{{'Ctrl K' if page=='dashboard' else '/'}}</kbd><button type="submit">Search</button></form>
+<div class="right"><a class="mode" href="{{'/' if g.hosted else '/environment'}}">{{'Demo mode' if g.demo else 'Production'}}</a>
+{% if staff %}<a class="bell" href="/overdue" aria-label="{{overdue_count}} overdue loans" title="{{overdue_count}} overdue loans">{{icon('bell')}}{% if overdue_count %}<i></i>{% endif %}</a>{% endif %}
+<details class="account"><summary aria-label="Profile: {{g.user.name}}, {{g.user.role}}">{{avatar(g.user)}}<span>{{g.user.name}}<small>{{g.user.role}}</small></span>{{icon('chevron-down')}}</summary>
+<div class="panel popup"><strong>{{g.user.name}}</strong><small>{{g.user.role}}</small>{% if not g.demo %}<small>Library ID: {{g.library}}</small>{% endif %}<a href="/profile">My profile</a>
+{% if g.demo %}<small>Explore as</small>{% for role in ['Librarian','Member'] %}<form method="post">{{token('role')}}<button name="role" value="{{role}}" class="plain">{{role}} {{'✓' if role==g.user.role}}</button></form>{% endfor %}
+{% else %}{{submit('logout','','Sign out')}}{% endif %}</div></details></div>
+</header>
+<main id="content">
+{% if g.hosted and g.demo %}<p class="notice public">Shared demo · Use fictional details only. Anyone can edit or reset records. Changes may disappear on restart.</p>{% endif %}
+{% for kind,msg in get_flashed_messages(with_categories=true) %}<div class="notice feedback {{kind}}{{' toast' if page=='dashboard'}}" role="{{'alert' if kind=='error' else 'status'}}">{{msg}}{% if page=='dashboard' %}<button type="button" class="plain" data-dismiss-toast aria-label="Dismiss notification">{{icon('x')}}</button>{% endif %}</div>{% endfor %}
+<div class="intro"><div>
+{% if page=='dashboard' %}<h1>Good {{greeting}}, {{g.user.name.split()[0]}}<em>.</em></h1><div class="date">{{icon('calendar-days')}} {{today.strftime('%A, %d %b %Y')}}</div>
+{% else %}<h1>{{heading}}</h1>{% endif %}</div>
+<div class="actions">
+{% if staff and page in ['dashboard','catalogue'] %}<a class="btn secondary" href="/edit-book">{{icon('plus')}} Add book</a>{% endif %}
+{% if page=='members' or staff and page=='dashboard' and not members %}<a class="btn secondary" href="/edit-member">{{icon('user-plus')}} Register member</a>{% endif %}
+{% if staff and page in ['dashboard','loans','catalogue'] %}<a class="btn" href="/issue">{{icon('book-up')}} Issue book</a>{% endif %}
+</div></div>
+{% if page=='dashboard' %}{% include 'dashboard.html' %}{% else %}{% include 'records.html' %}{% endif %}
+</main></div></body></html>

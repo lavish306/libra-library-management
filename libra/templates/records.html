@@ -1,0 +1,104 @@
+{% macro memberlink(u) %}<a class="identity" href="/member?id={{u.id}}">{{avatar(u)}}<span>{{u.name}}<small>M{{'%04d'|format(u.id)}}</small></span></a>{% endmacro %}
+{% macro filters(options={}) %}
+<form class="filters"><input type="search" name="q" value="{{args.get('q','')}}" placeholder="Search {{heading|lower}}" aria-label="Search {{heading}}">
+{% if page=='catalogue' %}<select name="category" aria-label="Category"><option value="">All categories</option>{% for c in categories|sort %}<option {{'selected' if c==group}}>{{c}}</option>{% endfor %}</select>{% endif %}
+{% if options %}<select name="status" aria-label="Status"><option value="">All statuses</option>{% for key,value in options.items() %}<option value="{{key}}" {{'selected' if status==key}}>{{value}}</option>{% endfor %}</select>{% endif %}
+<button>Filter</button><a href="/{{page}}">Clear</a></form>
+{% endmacro %}
+{% macro empty(n) %}<tr><td colspan="{{n}}">No matching records.</td></tr>{% endmacro %}
+{% if page=='catalogue' %}
+{{filters({'available':'Available','archived':'Archived'} if staff else {'available':'Available'})}}
+<div class="panel scroll"><table><thead><tr><th>Book</th><th>Category</th><th>ISBN</th><th>Available</th><th>Actions</th></tr></thead><tbody>
+{% for b in visible %}<tr><td>{{title(b)}}</td><td>{{b.category}}</td><td>{{b.isbn or '—'}}</td><td>{{b.available|length}} / {{b.copies|length}}</td><td>
+{% if staff %}<a href="/edit-book?id={{b.id}}">Edit</a> &nbsp; {% if b.available and not b.archived %}<a href="/issue?book={{b.id}}">Issue</a>{% endif %}{% endif %} <a href="/book?id={{b.id}}">Details</a></td></tr>{% else %}{{empty(5)}}{% endfor %}
+</tbody></table></div>
+{% elif page=='book' %}
+<article class="panel detail">{{cover(book)}}<div><h2>{{book.title}}</h2><p>{{book.author}} · {{book.category}}</p>
+<p>{{book.publisher or ''}} {{book.year or ''}} · ISBN {{book.isbn or '—'}}</p><p>{{book.description or ''}}</p>
+<p>{{book.available|length}} of {{book.copies|length}} copies available</p>
+{% if staff %}<p>Inventory IDs: {% for c in book.copies %}#{{c.id}} {{'available' if c in book.available else 'on loan'}}{{', ' if not loop.last}}{% endfor %}</p>
+<div class="actions"><a class="btn" href="/edit-book?id={{book.id}}">Edit book</a>
+{{submit('archive',book.id,'Restore' if book.archived else 'Archive','Change catalogue visibility? Borrowing history will be retained.')}}
+{% if not book.copies|selectattr('loans')|list %}{{submit('delete',book.id,'Delete','Permanently delete this title and its copies?','plain')}}{% endif %}</div>{% endif %}
+</div></article>
+{% elif page=='edit-book' %}
+<form method="post" enctype="multipart/form-data" class="panel grid">{{token('book')}}<input type="hidden" name="id" value="{{book.id}}">
+{{field('title','Title',book.title)}}{{field('author','Author',book.author)}}{{field('category','Category',book.category,attrs='list="categories"')}}
+<datalist id="categories">{% for c in categories %}<option>{{c}}</option>{% endfor %}</datalist>
+{{field('copies','Physical copies',book.copies|length if book else 1,'number',attrs='min="1" max="1000"')}}
+{{field('isbn','ISBN (optional)',book.isbn,required=false)}}{{field('publisher','Publisher',book.publisher,required=false)}}
+{{field('year','Publication year',book.year,'number',false)}}<label>Cover (JPEG, PNG, WebP · max 500 KB)<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>
+<label class="wide">Description<textarea name="description" maxlength="2000">{{book.description or ''}}</textarea></label>
+<button>Save book</button><a href="/catalogue">Cancel</a></form>
+{% elif page=='members' %}
+{{filters({'active':'Active','inactive':'Inactive'})}}
+<div class="panel scroll"><table><thead><tr><th>Member</th><th>Email</th><th>Status</th><th>Loans</th><th>Joined</th><th>Actions</th></tr></thead><tbody>
+{% for u in visible %}<tr><td>{{memberlink(u)}}</td><td>{{u.email}}</td><td>{{'Active' if u.active else 'Inactive'}}</td><td>{{u.loans|rejectattr('returned')|list|length}}</td><td>{{u.joined|day}}</td><td><a href="/edit-member?id={{u.id}}">Edit</a></td></tr>{% else %}{{empty(6)}}{% endfor %}
+</tbody></table></div>
+{% elif page in ['edit-member','account'] %}
+<form method="post" class="panel grid">{{token('account' if page=='account' else 'member')}}<input type="hidden" name="id" value="{{person.id}}">
+{{field('name','Full name',person.name)}}{{field('email','Email',person.email,'email')}}{{field('phone','Phone (optional)',person.phone,'tel',false)}}
+{% if person %}<label>Status<select name="active"><option value="yes">Active</option><option value="no" {{'selected' if not person.active}}>Inactive</option></select></label>
+{% elif page=='account' %}<p>New librarian account</p>{% endif %}
+{% if not g.demo and not person %}{{credentials(page=='account')}}{% endif %}
+<button>Save profile</button><a href="{{'/settings' if page=='account' else '/members'}}">Cancel</a></form>
+{% if not g.demo and person and person.active and person!=g.user %}
+<details class="panel"><summary>Set up or recover sign-in</summary>
+<p>Verify {{person.name}}’s identity in person. Enter your own password to issue a single-use code for this account.</p>
+<form method="post" class="grid">{{token('issue-code')}}<input type="hidden" name="id" value="{{person.id}}">
+{{field('current','Your current password','','password',true,'autocomplete="current-password"')}}
+<button>Issue recovery code</button></form></details>
+{% elif not g.demo and person and person==g.user %}<p><a href="/profile">Change your password in My profile</a></p>{% endif %}
+{% elif page=='issue' %}
+{% if active and available %}
+<form class="panel grid" method="post">{{token('issue')}}
+<label class="wide">Member<select name="member" required><option value="">Choose a member</option>{% for u in active %}<option value="{{u.id}}" {{'selected' if selected_member==u.id}}>{{u.name}} · M{{'%04d'|format(u.id)}}</option>{% endfor %}</select></label>
+<label class="wide">Available title<select name="book" required><option value="">Choose a book</option>{% for b in catalogue if b.available %}<option value="{{b.id}}" {{'selected' if selected_book==b.id}}>{{b.title}} · {{b.author}} ({{b.available|length}} available)</option>{% endfor %}</select></label>
+<p class="wide">Due <strong>{{due|day}}</strong> · {{g.policy.days}} days · {{g.policy.rate|money}} per overdue day</p><button>Issue book</button><a href="/loans">Cancel</a></form>
+{% else %}<p class="panel">You need an <a href="/edit-member">active member</a> and an <a href="/edit-book">available book</a> before issuing a loan.</p>{% endif %}
+{% elif page=='pay' %}
+<form method="post" class="panel grid">{{token('pay')}}<input type="hidden" name="id" value="{{loan.id}}">
+<p class="wide">{{loan.member.name}} · {{loan.copy.book.title}} · {{loan.balance(today)|money}} outstanding</p>
+<input type="hidden" name="balance" value="{{loan.balance(today)}}">
+{{field('amount','Amount received',loan.balance(today)/100,'number',true,'min=".01" step=".01" inputmode="decimal"')}}<button>Record payment</button></form>
+{% elif activity_view %}
+<article class="panel activity">
+<div class="bar"><h2>Circulation events</h2><a class="more" href="/history">View loan history {{icon('arrow-up-right')}}</a></div>
+{% with activity_items=visible %}{% include 'activity.html' %}{% endwith %}
+</article>
+{% elif page in ['member','profile','history','overdue','loans','fines'] %}
+{% if person %}<article class="panel"><h2>{{person.name}}</h2>
+<p>{{person.role}} · {{'Active' if person.active else 'Inactive'}} since {{person.joined|day}} · #{{person.id}}</p><p>{{person.email}} {{person.phone or ''}}</p>
+{% if page=='member' %}<div class="actions"><a class="btn" href="/edit-member?id={{person.id}}">Edit member</a>{% if person.active %}<a href="/issue?member={{person.id}}">Issue book</a>{% endif %}</div>{% endif %}</article>
+{% if page=='profile' and not g.demo %}<details class="panel"><summary>Change password</summary>
+<form class="grid" method="post">{{token('password')}}<div class="wide">{{field('current','Current password','','password')}}</div>{{credentials()}}<button>Change password</button></form>
+</details>
+<details class="panel"><summary>Active sessions ({{g.sessions|length}})</summary>
+{% for current,started in g.sessions %}<p>{{'This session' if current else 'Other session'}} · Signed in {{started}}</p>{% endfor %}
+<p>Sessions expire after eight hours. Changing your password signs you out everywhere.</p>
+{% if g.sessions|length>1 %}{{submit('revoke-others','','Sign out other sessions')}}{% endif %}
+</details>{% endif %}
+<h2>Borrowing history</h2>
+{% else %}
+{% if page=='fines' %}<p>Outstanding balance: <strong>{{total|money}}</strong> · Daily rates are fixed when a book is issued.</p>{% endif %}
+{{filters({'unpaid':'Outstanding','paid':'Paid'} if page=='fines' else {'due-today':'Due today','overdue':'Overdue'} if page=='loans' else {})}}
+{% endif %}
+<div class="panel scroll"><table><thead><tr><th>Book</th>{% if staff %}<th>Member</th>{% endif %}<th>Issued</th><th>Due</th><th>Return status</th><th>Balance</th>{% if staff %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+{% for l in visible %}<tr><td>{{title(l.copy.book)}}<small>Copy #{{l.copy_id}}</small></td>{% if staff %}<td><a href="/member?id={{l.member.id}}">{{l.member.name}}</a></td>{% endif %}
+<td>{{l.issued|day}}</td><td>{{l.due|day}}{% if l.renewed %}<small>Renewed {{l.renewed|day}}</small>{% endif %}</td><td>{{l.returned|day if l.returned else 'Overdue' if l.due<today else 'On loan'}}</td>
+<td>{{l.balance(today)|money}}{% if l.late(today) %}<small>{{l.late(today)}}d × {{l.rate|money}}</small>{% endif %}
+{% for p in l.payments %}<small>Receipt #{{p.id}} · Paid {{p.amount|money}} · {{p.paid|day}}</small>{% endfor %}</td>
+{% if staff %}<td><div class="actions">{% if page!='fines' and not l.returned %}
+{{submit('return',l.id,'Return','Return copy #'~l.copy_id~' today?')}}
+{% if not l.renewed and l.due>=today and l.member.active %}{{submit('renew',l.id,'Renew','Extend this loan by '~g.policy.days~' days?','plain')}}{% endif %}{% endif %}
+{% if l.balance(today)>0 %}<a href="/pay?id={{l.id}}">Pay</a>{% endif %}</div></td>{% endif %}</tr>{% else %}{{empty(7)}}{% endfor %}
+</tbody></table></div>
+{% elif page=='settings' %}
+<form method="post" class="panel grid">{{token('settings')}}{{settings(g.policy)}}<small class="wide">Changes apply to new loans. Currency locks after your first checkout.</small><button>Save settings</button></form>
+{% if g.user.manages_staff %}<div class="bar"><h2>Librarians</h2><a class="btn" href="/account">Add librarian</a></div>
+<div class="panel">{% for u in users if u.role!='Member' %}<div class="row"><span>{{u.name}} · {{u.role}} {{'· Inactive' if not u.active}}</span><a href="/account?id={{u.id}}">Manage</a></div>{% endfor %}</div>
+{% endif %}<p>Manage member sign-in from individual member profiles.</p>
+{% elif page=='reports' %}{% include 'reports.html' %}{% endif %}
+{% if pages is defined %}<div class="pager"><small>{{count}} records · Page {{current}} of {{pages}}</small>
+{% if current>1 %}<a href="{{page_link(current-1)}}">Previous</a>{% endif %}
+{% if current<pages %}<a href="{{page_link(current+1)}}">Next</a>{% endif %}</div>{% endif %}

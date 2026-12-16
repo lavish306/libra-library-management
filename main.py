@@ -1,26 +1,18 @@
-from library.operations import show_books, issue_book, return_book, add_book
+import os
+import threading
+import webbrowser
 
-print("Welcome to the Library Management System")
+from waitress import create_server
 
-while True:
-    print("\n1. Show all books")
-    print("2. Issue a book")
-    print("3. Return a book")
-    print("4. Add a book")
-    print("5. Exit")
+from libra import PRODUCT_NAME
+from libra.app import create_app
 
-    choice = input("\nEnter choice: ").strip()
-
-    if choice == "1":
-        show_books()
-    elif choice == "2":
-        issue_book()
-    elif choice == "3":
-        return_book()
-    elif choice == "4":
-        add_book()
-    elif choice == "5":
-        print("Closing system. Bye.")
-        break
-    else:
-        print("Invalid choice, try again.")
+if __name__ == "__main__":
+    app = create_app()
+    port = int(os.getenv("LIBRA_PORT", "5050"))
+    server = create_server(app, host="127.0.0.1", port=port)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"{PRODUCT_NAME} · Open {url} (Ctrl+C to stop)", flush=True)
+    if not os.getenv("LIBRA_NO_BROWSER"):
+        threading.Timer(0.4, webbrowser.open, args=(url,)).start()
+    server.run()

@@ -1,0 +1,54 @@
+{% macro metric(label,value,info,iconname,tone,path) %}
+<a class="panel metric {{tone}}" href="/{{path}}"><div><span>{{icon(iconname)}}</span>{{label}}</div><strong>{{value}}</strong><small>{{info}}</small></a>
+{% endmacro %}
+{% if staff and (not catalogue or not members) %}<p class="notice">Welcome to {{g.policy.name}}. Add a book and register your first member to start issuing loans.</p>{% endif %}
+<section class="metrics">
+{% set overdue_path='overdue' if staff else 'loans?status=overdue' %}
+{{metric('Total books',catalogue|length,copies|string+' copies across these titles','library-big','orange','catalogue')}}
+{% if staff %}{{metric('Active members',active|length,'Of '+members|length|string+' registered members','users','green','members?status=active')}}
+{% else %}{{metric('Available copies',available,'In the active catalogue','book-open','green','catalogue?status=available')}}{% endif %}
+{{metric('Active loans',out|length,due_today|string+' due today' if staff else 'Loan limit: '+g.policy.ceiling|string,'book-open','blue','loans')}}
+{{metric('Overdue loans',overdue|length,overdue_balance|money+' owed on these loans','clock-3','red',overdue_path)}}
+</section>
+<section class="columns analytics" aria-label="Circulation overview">
+<article class="panel graph" id="borrowing-trends">
+<div class="bar"><div><h2>{{icon('chart-no-axes-combined')}} Borrowing trends</h2><p>Issued and returned books over time</p></div>
+<nav class="trend-periods" aria-label="Borrowing trend period">
+{% for key,label in trend_periods %}<a href="/?period={{key}}#borrowing-trends" {% if period==key %}aria-current="true"{% endif %}>{{label}}</a>{% endfor %}
+</nav></div>
+<div class="legend"><span>Issued</span><span>Returned</span></div>
+{% if not chart.issued|sum and not chart.returned|sum %}<p class="chart-empty">No circulation in this period.</p>{% endif %}
+<div class="canvas"><canvas id="trend" data-series="{{chart|tojson|forceescape}}" role="img" aria-label="Loans issued and returned by date. See View chart data for exact values."></canvas></div>
+<details class="chart-data"><summary>View chart data</summary>
+<ul>{% for d in chart.titles %}<li>{{d}}: {{chart.issued[loop.index0]}} issued · {{chart.returned[loop.index0]}} returned</li>{% endfor %}</ul>
+</details></article>
+<article class="panel popular"><div class="bar"><h2>{{icon('book-open')}} {{'Most borrowed books' if staff else 'My most borrowed'}}</h2><a class="more" href="{{'/reports?report=popular' if staff else '/history'}}">View all {{icon('arrow-up-right')}}</a></div>
+{% for b,n in popular.most_common(4) %}
+<div class="row">{{title(b)}}<span class="loan-count">{{n}}<small>{{'loan' if n==1 else 'loans'}}</small></span>
+{% set stock_count=b.available|length %}<span class="availability {{'low' if stock_count==1 else 'none' if not stock_count}}">{{stock_count}} available</span></div>
+{% else %}<p>Rankings appear after your first checkout.</p>{% endfor %}
+</article>
+</section>
+{% if overdue or total or due_today %}
+<section class="panel attention" aria-labelledby="attention-heading">
+<h2 id="attention-heading">{{icon('bell')}} Needs attention</h2>
+<div class="attention-links">
+{% if overdue %}<a href="/{{overdue_path}}">{{icon('clock-3')}}<span><strong>{{overdue|length}}</strong> overdue {{'loan' if overdue|length==1 else 'loans'}}</span>{{icon('arrow-up-right')}}</a>{% endif %}
+{% if total %}<a href="/fines?status=unpaid">{{icon('wallet')}}<span><strong>{{total|money}}</strong> outstanding</span>{{icon('arrow-up-right')}}</a>{% endif %}
+{% if due_today %}<a href="/loans?status=due-today">{{icon('calendar-days')}}<span><strong>{{due_today}}</strong> due today</span>{{icon('arrow-up-right')}}</a>{% endif %}
+</div></section>
+{% endif %}
+<section class="columns dashboard-summary" aria-label="Activity and collection">
+<article class="panel activity"><div class="bar"><h2>Recent activity</h2>{% if events %}<a class="more" href="/history?view=activity" aria-label="View all recent activity">View all {{icon('arrow-up-right')}}</a>{% endif %}</div>
+{% with activity_items=events[:8] %}{% include 'activity.html' %}{% endwith %}
+</article>
+<article class="panel"><div class="bar"><h2>Collection by category</h2></div>
+{% macro category_row(name,n) %}
+<div class="category"><span><a href="/catalogue?category={{name|urlencode}}">{{name}}</a></span><progress max="{{catalogue|length}}" value="{{n}}" aria-label="{{name}}"></progress>{{n}}</div>
+{% endmacro %}
+{% set ranked=categories.most_common() %}
+{% for name,n in ranked[:7] %}{{category_row(name,n)}}{% else %}<p>Categories appear once the catalogue has titles.</p>{% endfor %}
+{% if ranked|length>7 %}<details class="category-more"><summary>View all {{ranked|length}} categories</summary>
+<div>{% for name,n in ranked[7:] %}{{category_row(name,n)}}{% endfor %}</div></details>{% endif %}
+{% if ranked %}<a class="more collection-link" href="/catalogue">Browse catalogue {{icon('arrow-up-right')}}</a>{% endif %}</article>
+</section>
