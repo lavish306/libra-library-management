@@ -7,8 +7,8 @@ can reset the sample library. Use fictional names and data only.
 ## Set up the web service
 
 1. Sign in to the [Render Dashboard](https://dashboard.render.com/).
-2. Choose **New → Web Service**. Select **Git Provider → GitHub** and connect
-   `lavish306/library-management`. If asked, grant access only to this repository.
+2. Choose **New → Web Service → Public Git Repository**. Paste
+   `https://github.com/lavish306/library-management` and click **Connect**.
 3. Set **Name** to `libra-2-demo` (choose a unique suffix if taken). Select
    **Python 3**, a nearby region, and **main** after the LIBRA pull request
    has been merged. To preview the PR first, select `feature/libra-2` instead.
@@ -21,7 +21,8 @@ can reset the sample library. Use fictional names and data only.
 6. Under **Advanced**, set **Health Check Path** to `/healthz` and
    **Auto-Deploy** to **Off**. These settings can also be edited under
    **Settings** after creation. Click **Deploy Web Service**.
-7. Watch **Events** for the deploy result and **Logs** for build/start errors.
+7. Open **Deploys** and click the deploy to see its build log. Check **Events**
+   for service changes and **Logs** for start errors.
    Check the deployed commit. Once **Live**, open the HTTPS URL Render gives
    you. `/healthz` should return `ok`. Do not share log lines containing
    private values.
@@ -49,7 +50,8 @@ headers. Visitors behind the same proxy can share request limits.
   sample loans, returns, renewals, overdue charges, receipts and CSV downloads.
 - `/environment`, `/libraries` and `/register-library` must return 403.
   Real login, signup and new libraries are tested locally in Production.
-- Add a fictional title, restart the service, and check it disappears.
+- Add a fictional title, choose **Manual Deploy → Restart service**, and
+  check it disappears once the new process is serving traffic.
   Repeat with **Manual Deploy → Deploy latest commit**. A reset on restart
   or redeploy is expected. Refresh stale forms after a restart.
 - [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes.

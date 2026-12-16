@@ -1,5 +1,9 @@
 # LIBRA 2.0 — Library Management System
 
+**[Open the live demo](https://libra-2-demo.onrender.com/)** · No login required.
+Use fictional data only. Everyone shares the demo, and changes are temporary.
+The first visit after 15 idle minutes can take about a minute.
+
 LIBRA 2.0 helps colleges, schools and independent libraries manage catalogues,
 physical copies, members, loans, overdue fines and payments. Each library
 has its own name, accounts, records and borrowing policy.
@@ -72,8 +76,7 @@ python3 -m venv .venv
 
 No demo password is needed. Use fictional details only. On a hosted demo
 everyone shares the same sample data and anyone can reset it. Library
-registration and real sign-in are available in local Production only, not
-in the public demo.
+registration and real sign-in are available in Production, not in the public demo.
 
 1. Tap the initials at top right to switch between **Librarian** and
    **Member**. Members can search available books and see their own profile,
