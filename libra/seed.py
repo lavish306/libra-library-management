@@ -233,7 +233,6 @@ def initialize(engine, reset=False):
         rng = Random(240)
         now = date.today()
         db.add(Policy(id=1, name="CGC Library", currency="INR", days=14, rate=RATE, ceiling=5))
-        # The role switcher uses the first active person in each role.
         names = ["Prachi", "Vivek Khanna", "Lavish"] + [
             f"{name} {FAMILY[i % len(FAMILY)]}" for i, name in enumerate(GIVEN, start=1)
         ]

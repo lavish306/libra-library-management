@@ -33,4 +33,5 @@ if __name__ == "__main__":
                 max_request_body_size=700001,
             )
         finally:
+            app.extensions["workspaces"].close()
             app.extensions["engines"]["demo"].dispose()

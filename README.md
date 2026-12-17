@@ -83,8 +83,8 @@ library uses `default`. See [accounts and recovery](docs/accounts.md).
 
 ## Database and backups
 
-LIBRA creates the SQLite files and applies migrations automatically.
-No separate database server is required.
+Local installations use SQLite. LIBRA creates the files and applies
+migrations automatically. [Hosted Production](docs/hosting.md) uses PostgreSQL.
 
 | Location | Contents |
 | --- | --- |
@@ -104,18 +104,19 @@ the Librarian. Open the initials menu and choose **Member** to see what
 **Lavish** can borrow. Both are fictional profiles. Try searching for a book,
 then check **My profile** for past loans.
 
-Everyone shares the public demo. Anyone can edit or reset it. Use sample
-details only. **Reset demo data** restores the sample collection and removes
-demo edits. It does not affect registered libraries.
+Use fictional details and sample covers only. **Reset demo data** restores
+the sample collection. It does not affect registered libraries.
 
 ## Deployment
 
-The public demo runs on Render Free. It sleeps after 15 idle minutes.
-Changes disappear on restart, redeploy or sleep. The demo does not accept
-real sign-ins or library registrations. For real records, use your own
-installation with private, persistent storage.
+On a full installation, choose **Switch environment → Confirm switch**.
+Register a new library with an operator-issued code or enter a library ID
+to sign in. Readers need a [Librarian invitation](docs/accounts.md) to
+activate a new account. The hosted demo
+keeps edits in a temporary workspace for your browser. Production stores
+accounts, book covers and borrowing records in PostgreSQL.
 
-[Host a demo on Render](docs/hosting.md) · [Share a library over HTTPS](docs/accounts.md#one-service-for-several-devices)
+[Host LIBRA on Render](docs/hosting.md) · [Share a library over HTTPS](docs/accounts.md#one-service-for-several-devices)
 
 ## Security
 
@@ -129,8 +130,11 @@ reports private.
 
 Run `python -m unittest discover -v` in the activated environment.
 For browser tests, install Chrome and run `python -m pip install playwright`
-then `python -m tests.mobile`. Both suites use temporary databases.
-Use fictional records in examples and screenshots.
+then `python -m tests.mobile`. The default tests use temporary databases.
+See [PostgreSQL tests](docs/hosting.md#postgresql-tests) for the optional integration suite.
+To contribute, branch from `main`, add regression coverage for changed
+behaviour and open a pull request with test results. Use fictional records
+in examples and screenshots. See [security guidance](SECURITY.md).
 
 [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
 

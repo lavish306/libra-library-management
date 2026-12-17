@@ -22,6 +22,8 @@ def connect(folder, mode, *, pooled=True):
         conn.isolation_level = None
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=10000")
+        if mode == "demo" and not pooled:
+            conn.execute("PRAGMA max_page_count=2048")
         conn.create_function(
             "casefold", 1, lambda value: (value or "").casefold(), deterministic=True
         )

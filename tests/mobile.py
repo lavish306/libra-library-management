@@ -50,7 +50,7 @@ def check(browser, folder, mode):
 
     def submit(label, **values):
         for key, value in values.items():
-            page.locator(f'main [name="{key}"]').fill(value)
+            page.locator(f'main [name="{key}"]:visible').fill(value)
         with page.expect_navigation():
             page.get_by_role("button", name=label, exact=True).first.click()
 
@@ -64,7 +64,7 @@ def check(browser, folder, mode):
                 assert page.locator(".brand-label").text_content() == "LIBRA 2.0"
                 assert page.locator(".institution strong").text_content() == "CGC Library"
                 assert page.locator(".account summary").get_attribute("aria-label") == "Profile: Prachi, Librarian"
-                assert "Changes are public and temporary" in page.locator(".public").inner_text()
+                assert page.locator(".notice.public").count() == 0
                 assert page.locator("canvas").evaluate("c=>c.clientWidth>200 && c.height>0")
                 assert page.locator("a[href='/environment']").count() == 0
                 if width == 1440:
@@ -244,6 +244,13 @@ def check(browser, folder, mode):
             accept_dialogs = True
             submit("Return")
             page.get_by_text("Book returned.", exact=True).wait_for()
+            visit("edit-member")
+            submit("Save profile", name="Nisha Rao", email="nisha@college.example")
+            visit("edit-member?id=3")
+            page.get_by_text("Invite member", exact=True).click()
+            submit("Create invitation", current=password)
+            invitation = page.locator("input[readonly]").input_value()
+            visit("")
             page.locator(".account summary").click()
             submit("Sign out")
             page.get_by_role("link", name="Switch back to Demo mode").click()
@@ -260,7 +267,7 @@ def check(browser, folder, mode):
             reader_password = secrets.token_urlsafe(18) + "!A1"
             submit(
                 "Create account",
-                name="Nisha Rao",
+                invitation=invitation,
                 email="nisha@college.example",
                 password=reader_password,
                 confirm=reader_password,
@@ -348,6 +355,8 @@ def check(browser, folder, mode):
         page.close()
         server.shutdown()
         server.server_close()
+        if "workspaces" in app.extensions:
+            app.extensions["workspaces"].close()
         for engine in app.extensions["engines"].values():
             engine.dispose()
 

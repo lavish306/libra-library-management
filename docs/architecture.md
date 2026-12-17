@@ -11,14 +11,28 @@ separate command-line code.
 | `LIBRA_DEPLOYMENT` | What the browser can open |
 | --- | --- |
 | `local` (default) | Demo and registered libraries on this computer |
-| `hosted-demo` | Only the shared sample library |
+| `hosted-demo` | A temporary sample library per browser |
+| `hosted` | Demo and PostgreSQL libraries on one HTTPS site, via `libra.render_hosted` |
 | `shared-production` | Registered libraries over HTTPS, with no demo |
 
-Each library has its own SQLite file. `policy.name` supplies the display
+Each local library has its own SQLite file. `policy.name` supplies the display
 name. Changing the name does not change the library ID or move the file.
 LIBRA uses the signed session to select the library. Requests cannot supply
 a database path. Additional libraries are created in a temporary directory
 and moved into place after setup succeeds.
+
+On Render, visitors browse the same initial sample catalogue. The first
+edit creates a private SQLite copy. A signed cookie selects it. Reset and
+environment changes discard the copy. Idle copies expire after 30 minutes
+and are cleaned up on the next demo request. One process supports 64 edited
+workspaces at a time, each limited to 2,048 SQLite pages. New edits receive
+HTTP 429 when all slots are in use.
+
+Hosted Production uses a single PostgreSQL pool. Each library has a schema
+derived from a validated ID. `SET LOCAL search_path` selects only that schema
+for one transaction. A transaction-level advisory lock allows concurrent
+reads and serializes writes within that library. A unique index also
+prevents two open loans on the same copy. See [hosting](hosting.md).
 
 ## From request to response
 
@@ -68,11 +82,11 @@ login. Changing a password or using a recovery code revokes all logins for
 that account. See [accounts and recovery](accounts.md).
 
 Cookies use HttpOnly and SameSite Strict. Hosted modes also require Secure.
-Login failures are counted per email in SQLite. Additional request limits
+Login failures are counted per email in the selected library. Additional request limits
 are kept in memory per process. Cover uploads are limited to 500 KB. Pillow
 checks the image and saves a small JPEG instead of the original file.
 
-## Storage, upgrades and backups
+## Local storage, upgrades and backups
 
 `LIBRA_DATA` selects a private folder. The default is `instance/`.
 `libra/db.py` enables foreign keys and uses `BEGIN IMMEDIATE` to keep

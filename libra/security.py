@@ -14,9 +14,11 @@ class RequestLimits:
 
     def check(self, action, demo):
         if action in {"signup", "create-library"}:
-            name, limit = "signup", 5
-        elif action in {"login", "setup", "password", "issue-code", "recover"}:
+            name, limit = action, 5
+        elif action in {"login", "setup", "password", "issue-code", "invite", "backup-code", "recover"}:
             name, limit = "credentials", 15
+        elif action == "select-library":
+            name, limit = "select", 30
         elif action == "reset":
             name, limit = "reset", 3
         elif request.files:

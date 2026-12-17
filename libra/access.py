@@ -14,12 +14,21 @@ DUMMY = generate_password_hash(secrets.token_urlsafe())
 LIFETIME = 8 * 3600
 
 
+def login_digest(token):
+    return sha256(token.encode()).hexdigest()
+
+
 def authenticate(db, action, form):
     if g.demo:
         if action == "role":
             role = form.get("role")
             require(role in ("Librarian", "Member"), "Unknown role.")
+            workspace = session.get("workspace")
+            edited = session.get("edited")
             session.clear()
+            if workspace:
+                session["workspace"] = workspace
+                session["edited"] = edited
             session["role"] = role
             return None
         return (
@@ -29,7 +38,7 @@ def authenticate(db, action, form):
             .first()
         )
     now = int(time.time())
-    token = session.get("login", "")
+    token = login_digest(session.get("login", ""))
     if action == "logout":
         db.execute(text("DELETE FROM login WHERE token=:t"), {"t": token})
         clear_production_session()
@@ -40,13 +49,17 @@ def authenticate(db, action, form):
             {"t": token, "now": now},
         )
         user = db.query(Person).filter_by(id=uid, active=True).first() if uid else None
-        if token and not user:
+        if session.get("login") and not user:
             session.pop("login", None)
             session["csrf"] = secrets.token_urlsafe()
         return user
     email = form.get("email", "").strip().lower()[:151]
     db.execute(text("DELETE FROM attempt WHERE stamp<=:cut"), {"cut": now - 300})
     count = db.scalar(text("SELECT count(*) FROM attempt WHERE email=:email"), {"email": email})
+    if count >= 6 and g.full:
+        check_password_hash(DUMMY, form.get("password", "")[:129])
+        flash("Email or password not recognized.", "error")
+        return None
     require(count < 6, "Too many attempts. Try again in five minutes.")
     user = db.query(Person).filter_by(email=email, active=True).first()
     valid = check_password_hash(
@@ -71,7 +84,7 @@ def create_login(db, user):
     token = secrets.token_urlsafe(32)
     db.execute(
         text("INSERT INTO login VALUES(:token,:uid,:expires)"),
-        {"token": token, "uid": user.id, "expires": int(time.time()) + LIFETIME},
+        {"token": login_digest(token), "uid": user.id, "expires": int(time.time()) + LIFETIME},
     )
     return token
 
@@ -91,7 +104,7 @@ def active_sessions(db):
         text(
             "SELECT token=:current, expires FROM login WHERE person_id=:uid AND expires>:now ORDER BY expires DESC"
         ),
-        {"current": session["login"], "uid": g.user.id, "now": int(time.time())},
+        {"current": login_digest(session["login"]), "uid": g.user.id, "now": int(time.time())},
     )
     return [
         (
@@ -109,33 +122,48 @@ def invalidate(db, user):
     )
 
 
-def issue_code(db, target, current):
-    if target == g.user or (target.role == "Librarian" and not g.user.manages_staff):
+def issue_code(db, target, current, *, backup=False, invite=False):
+    if invite and (target.role != "Member" or target.password):
+        abort(403)
+    if backup:
+        if target != g.user or not g.full or not g.user.manages_staff:
+            abort(403)
+    elif target == g.user or (target.role == "Librarian" and not g.user.manages_staff):
         abort(403)
     require(target.active, "Activate this account before issuing a code.")
     require(check_password_hash(g.user.password, current[:129]), "Current password is incorrect.")
     code = secrets.token_urlsafe(24)
     db.execute(
         text(
-            "INSERT OR REPLACE INTO recovery(person_id,digest,expires,issued_by) VALUES(:uid,:digest,:expires,:issuer)"
+            "INSERT INTO recovery(person_id,digest,expires,issued_by) VALUES(:uid,:digest,:expires,:issuer) "
+            "ON CONFLICT(person_id) DO UPDATE SET digest=excluded.digest, "
+            "expires=excluded.expires, issued_by=excluded.issued_by"
         ),
         {
             "uid": target.id,
-            "digest": sha256(code.encode()).hexdigest(),
-            "expires": int(time.time()) + 900,
+            "digest": sha256((("join:" if invite else "") + code).encode()).hexdigest(),
+            "expires": int(time.time()) + (365 * 86400 if backup else 900),
             "issuer": g.user.id,
         },
     )
     return code
 
 
-def recovery_account(db, code):
+def recovery_account(db, code, *, invite=False):
+    code = code.strip()
+    require(len(code) == 32, "This code is invalid or expired. Ask for a new code.")
+    token = ("join:" if invite else "") + code
     uid = db.scalar(
         text("SELECT person_id FROM recovery WHERE digest=:digest AND expires>:now"),
-        {"digest": sha256(code.strip()[:128].encode()).hexdigest(), "now": int(time.time())},
+        {"digest": sha256(token.encode()).hexdigest(), "now": int(time.time())},
     )
     user = db.get(Person, uid) if uid else None
     require(user and user.active, "This code is invalid or expired. Ask for a new code.")
+    if invite:
+        require(
+            user.role == "Member" and not user.password,
+            "Ask your Librarian for a new invitation.",
+        )
     return user
 
 

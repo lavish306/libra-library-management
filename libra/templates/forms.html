@@ -10,7 +10,7 @@
 <small class="wide">Use at least 12 characters including a letter, number and symbol.</small>
 {% endmacro %}
 {% macro settings(p) %}
-{{field('library','Library name',p.name if p else '',attrs='maxlength="150" placeholder="Enter your library name"')}}{{field('contact','Library contact (optional)',p.contact,required=false)}}
+{{field('library','Library name',p.name if p else '',attrs='maxlength="150" placeholder="Enter your library name"')}}{% if not (p and g.private_demo) %}{{field('contact','Library contact (optional)',p.contact,required=false)}}{% endif %}
 <label>Currency<select name="currency">{% for c in ['INR','USD','GBP','EUR','CAD','AUD'] %}<option {{'selected' if (p.currency if p else 'INR')==c}}>{{c}}</option>{% endfor %}</select></label>
 {{field('days','Loan period (days)',p.days or 14,'number',true,'min="1" max="365"')}}
 {{field('limit','Loans per member',p.ceiling or 5,'number',true,'min="1" max="100"')}}

@@ -8,13 +8,14 @@ from tempfile import TemporaryDirectory
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import PRODUCT_DESCRIPTION, PRODUCT_NAME
 from . import services as svc
 from .access import (
+    DUMMY,
     active_sessions,
     authenticate,
     authorize,
@@ -23,10 +24,14 @@ from .access import (
     create_login,
     invalidate,
     issue_code,
+    login_digest,
     recovery_account,
 )
+from .admission import check_registration
 from .db import connect, transaction
+from .demo import DemoPool
 from .models import Person, Policy
+from .postgres import UnknownLibrary, check_registry, connect_postgres, library
 from .security import RequestLimits
 from .seed import DESIGNED_COVERS, initialize, sample_cover
 from .views import money, show
@@ -68,13 +73,16 @@ def create_app(folder=None, deployment=None):
     app.jinja_env.globals.update(product_name=PRODUCT_NAME, product_description=PRODUCT_DESCRIPTION)
     app.jinja_env.filters["money"] = money
     app.jinja_env.filters["day"] = lambda d: d.strftime("%d %b %Y") if d else "—"
+    deployment = deployment or os.environ.get("LIBRA_DEPLOYMENT", "local")
+    if deployment not in ("local", "hosted-demo", "shared-production", "hosted"):
+        raise ValueError("Invalid LIBRA_DEPLOYMENT.")
+    full = deployment == "hosted"
+    if full and (not folder or any(Path(folder).iterdir())):
+        raise ValueError("Hosted mode requires a fresh temporary demo directory.")
     root = Path(folder or os.getenv("LIBRA_DATA") or app.instance_path).resolve()
     if root.is_relative_to(Path(app.static_folder).resolve()):
         raise ValueError("Choose a private storage folder outside the static directory.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    deployment = deployment or os.environ.get("LIBRA_DEPLOYMENT", "local")
-    if deployment not in ("local", "hosted-demo", "shared-production"):
-        raise ValueError("Set LIBRA_DEPLOYMENT to local, hosted-demo or shared-production.")
     hosted = deployment == "hosted-demo"
     shared = deployment == "shared-production"
     if shared and not (root / "production.sqlite").is_file():
@@ -89,25 +97,30 @@ def create_app(folder=None, deployment=None):
         for name in ("session.key", "demo.sqlite", "production.sqlite")
     ):
         raise ValueError("Private storage must use regular files.")
-    if not key.exists():
+    if full:
+        secret = os.environ["LIBRA_SECRET_KEY"].encode()
+        if len(secret) < 48:
+            raise RuntimeError("Configure a strong signing key.")
+    elif not key.exists():
         with os.fdopen(os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as out:
             out.write(secrets.token_bytes(48))
-    secret = key.read_bytes()
-    if len(secret) != 48:
-        raise RuntimeError("Invalid session key")
+    if not full:
+        secret = key.read_bytes()
+        if len(secret) != 48:
+            raise RuntimeError("Invalid session key")
     app.config.update(
         DEBUG=False,
         SECRET_KEY=secret,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
-        SESSION_COOKIE_SECURE=hosted or shared,
-        SESSION_COOKIE_NAME="__Host-cgc" if shared else "libra",
+        SESSION_COOKIE_SECURE=hosted or shared or full,
+        SESSION_COOKIE_NAME="__Host-cgc" if shared or full else "libra",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
         MAX_CONTENT_LENGTH=700000,
         MAX_FORM_MEMORY_SIZE=600000,
         MAX_FORM_PARTS=32,
         TRUSTED_HOSTS=[os.environ["LIBRA_HOST"]]
-        if hosted or shared
+        if hosted or shared or full
         else ["localhost", "127.0.0.1"],
     )
     engines = app.extensions["engines"] = {}
@@ -126,6 +139,12 @@ def create_app(folder=None, deployment=None):
     else:
         engines["demo"] = connect(root, "demo")
         initialize(engines["demo"])
+    if full or hosted:
+        pool = app.extensions["workspaces"] = DemoPool(root)
+        app.teardown_request(pool.release)
+    if full:
+        engines["production"] = connect_postgres()
+        check_registry(engines["production"])
 
     libraries = root / "libraries"
 
@@ -134,6 +153,8 @@ def create_app(folder=None, deployment=None):
 
     @lru_cache(maxsize=64)
     def library_engine(slug):
+        if full or hosted:
+            raise RuntimeError("Local storage is unavailable.")
         if slug == "default":
             if "production" not in engines:
                 engines["production"] = connect(root, "production")
@@ -148,15 +169,20 @@ def create_app(folder=None, deployment=None):
             abort(404)
         return connect(folder, "production", pooled=False)
 
+    def production(slug):
+        if full:
+            return library(engines["production"], slug, write=request.method == "POST")
+        return transaction(library_engine(slug))
+
     def leave_library(form):
         if not g.demo and session.get("login"):
-            with transaction(library_engine(g.library)) as db:
+            with production(g.library) as db:
                 authenticate(db, "logout", form)
 
     @app.cli.command("reset-demo")
     def reset():
-        if shared:
-            raise RuntimeError("Demo is unavailable in shared production.")
+        if shared or hosted or full:
+            raise RuntimeError("Use the local demo for this command.")
         initialize(engines["demo"], True)
         print("Sample library restored.")
 
@@ -180,7 +206,7 @@ def create_app(folder=None, deployment=None):
         )
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
-        if hosted or shared:
+        if hosted or shared or full:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if response.status_code == 429:
             response.headers.setdefault("Retry-After", "60")
@@ -189,7 +215,19 @@ def create_app(folder=None, deployment=None):
     @app.errorhandler(svc.ValidationError)
     @app.errorhandler(IntegrityError)
     @app.errorhandler(OperationalError)
+    @app.errorhandler(SQLAlchemyError)
     def problem(error):
+        if isinstance(error, UnknownLibrary):
+            action = request.form.get("action")
+            if action == "login":
+                check_password_hash(DUMMY, request.form.get("password", "")[:129])
+                flash("Email or password not recognized.", "error")
+                return redirect("/login", 303)
+            if action in ("signup", "recover"):
+                flash("This code is invalid or expired. Ask for a new code.", "error")
+                return redirect(request.path, 303)
+            clear_production_session()
+            return redirect("/login", 303)
         message = (
             str(error)
             if isinstance(error, svc.ValidationError)
@@ -225,10 +263,12 @@ def create_app(folder=None, deployment=None):
     @app.route("/", defaults={"page": "dashboard"}, methods=["GET", "POST"])
     @app.route("/<page>", methods=["GET", "POST"])
     def screen(page):
-        if shared and not request.is_secure:
+        if (shared or full) and not request.is_secure:
             abort(403)
         post = request.method == "POST"
         f = request.form
+        if any("\x00" in v for v in (*f.values(), *request.args.values())):
+            abort(400)
         if post and (
             not session.get("csrf")
             or not secrets.compare_digest(session["csrf"].encode(), f.get("csrf", "").encode())
@@ -237,10 +277,16 @@ def create_app(folder=None, deployment=None):
         session.setdefault("csrf", secrets.token_urlsafe())
         g.demo = hosted or (not shared and session.get("environment") != "production")
         g.hosted = hosted or shared
+        g.full = full
+        g.private_demo = g.demo and (full or hosted)
         g.shared = shared
         g.library = "default" if g.demo else session.get("library", "default")
         g.today = date.today()
         action = f.get("action") if post else None
+        if full and g.demo and page in {"login", "register", "forgot-password", "welcome"}:
+            if post:
+                abort(403)
+            return redirect("/environment")
         if post:
             if (
                 not action
@@ -252,17 +298,23 @@ def create_app(folder=None, deployment=None):
         if page in {"libraries", "register-library"}:
             if hosted:
                 abort(403)
+            if full and g.demo:
+                if post:
+                    abort(403)
+                return redirect("/environment")
             if not post:
                 return render_template("gate.html", gate=page)
             slug = library_id(f.get("library_id", ""))
             if page == "libraries" and action == "select-library":
-                if slug != "default":
+                if full:
+                    svc.require(slug != "default", "Enter the ID provided by your Librarian.")
+                elif slug != "default":
                     svc.require(
                         (library_folder(slug) / "production.sqlite").is_file(),
                         "Library not found. Check the ID or ask your Librarian.",
                     )
-                if slug != "default" or (root / "production.sqlite").exists():
-                    with transaction(library_engine(slug)) as db:
+                if not full and (slug != "default" or (root / "production.sqlite").exists()):
+                    with production(slug) as db:
                         svc.require(db.get(Policy, 1), "This library has not been set up.")
                 leave_library(f)
                 g.library = slug
@@ -271,6 +323,20 @@ def create_app(folder=None, deployment=None):
             if page != "register-library" or action != "create-library":
                 abort(403)
             svc.require(slug != "default", "Choose a library ID other than default.")
+            if full:
+                check_registration(app.secret_key, slug, f)
+                with library(engines["production"], slug, create=True) as db:
+                    token = first_librarian(db, f, g.today)
+                leave_library(f)
+                g.library = slug
+                bind_login(token)
+                flash(f"Library created. Your library ID is {slug}.")
+                return redirect("/", 303)
+            if shared:
+                with production(g.library) as db:
+                    owner = authenticate(db, None, f)
+                    if not owner or not owner.manages_staff or g.library != "default":
+                        abort(403)
             target = library_folder(slug)
             if libraries.is_symlink():
                 abort(503)
@@ -298,6 +364,9 @@ def create_app(folder=None, deployment=None):
             bind_login(token)
             flash(f"Library created. Your library ID is {slug}.")
             return redirect("/", 303)
+        demo_engine = engines.get("demo")
+        if g.private_demo:
+            demo_engine = pool.acquire(demo_engine, action)
         if action == "switch":
             if hosted or shared:
                 abort(403)
@@ -310,10 +379,20 @@ def create_app(folder=None, deployment=None):
             if hosted or shared:
                 abort(403)
             if g.demo:
-                with transaction(engines["demo"]) as db:
+                with transaction(demo_engine) as db:
                     g.demo_name = db.get(Policy, 1).name
             return render_template("gate.html", gate=page)
         mode = "demo" if g.demo else "production"
+        if full and not g.demo and g.library == "default":
+            if post:
+                abort(403)
+            return render_template("gate.html", gate="hosted-welcome")
+        # An ID selects a sign-in form, not a public directory of libraries.
+        if full and not g.demo and not session.get("login"):
+            if not post:
+                return production_gate(page if page in {"register", "forgot-password"} else "login", True)
+            if action not in {"login", "signup", "recover"}:
+                abort(403)
         if (
             mode == "production"
             and g.library == "default"
@@ -323,18 +402,18 @@ def create_app(folder=None, deployment=None):
         ):
             # Browsing the choices must not initialize a new database.
             return production_gate(page, registered=False)
-        engine = engines["demo"] if g.demo else library_engine(g.library)
         if action == "reset" and g.demo and session.get("role", "Librarian") == "Librarian":
-            initialize(engines["demo"], True)
+            if not g.private_demo:
+                initialize(demo_engine, True)
             session.clear()
             flash("Demo data restored.")
             return redirect("/", 303)
-        with transaction(engine) as db:
+        with transaction(demo_engine) if g.demo else production(g.library) as db:
             g.policy = db.get(Policy, 1)
             if not g.policy:
                 # A missing policy in a populated file must never reopen first-owner setup.
                 if (
-                    shared
+                    shared or full
                     or g.demo
                     or g.library != "default"
                     or db.query(Person.id).first()
@@ -350,10 +429,15 @@ def create_app(folder=None, deployment=None):
             elif action == "signup":
                 if g.demo or page != "register" or authenticate(db, None, f):
                     abort(403)
-                if set(f) - {"action", "csrf", "name", "email", "password", "confirm"}:
+                if set(f) - {"action", "csrf", "invitation", "email", "password", "confirm"}:
                     abort(400)
-                member = svc.person(db, f, g.today, "Member")
+                member = recovery_account(db, f.get("invitation", ""), invite=True)
+                svc.require(
+                    member.email == f.get("email", "").strip().lower(),
+                    "This code is invalid or expired. Ask for a new code.",
+                )
                 member.password = password(f)
+                invalidate(db, member)
                 db.flush()
                 token = create_login(db, member)
             else:
@@ -412,14 +496,20 @@ def workspace(db, page, action, f):
     if not g.demo and not action and page in {"welcome", "register", "login", "forgot-password"}:
         return redirect("/", 303)
     authorize(page, action)
-    if action == "issue-code":
+    if action == "backup-code":
+        if page != "profile" or g.demo:
+            abort(403)
+        code = issue_code(db, g.user, f.get("current", ""), backup=True)
+        return render_template("gate.html", gate="code", code=code, backup=True)
+    if action in {"issue-code", "invite"}:
         if g.demo or page not in {"account", "edit-member"}:
             abort(403)
         target = record(db, Person, f)
         if target.role != ("Librarian" if page == "account" else "Member"):
             abort(403)
-        code = issue_code(db, target, f.get("current", ""))
-        return render_template("gate.html", gate="code", code=code, target=target)
+        invite = action == "invite"
+        code = issue_code(db, target, f.get("current", ""), invite=invite)
+        return render_template("gate.html", gate="code", code=code, target=target, invite=invite)
     if request.method == "POST":
         target, message = mutate(db, action, f)
         db.flush()
@@ -443,7 +533,7 @@ def mutate(db, action, f):
             abort(403)
         db.execute(
             text("DELETE FROM login WHERE person_id=:uid AND token<>:current"),
-            {"uid": g.user.id, "current": session["login"]},
+            {"uid": g.user.id, "current": login_digest(session["login"])},
         )
         return "/profile", "Other sessions signed out."
     if action == "password":
@@ -457,10 +547,24 @@ def mutate(db, action, f):
         invalidate(db, g.user)
         clear_production_session()
         return "/login", "Password changed. Sign in again."
+    if g.full and not g.demo and action in {"member", "account", "book", "issue"}:
+        svc.require(
+            db.scalar(text("SELECT coalesce(sum(pg_total_relation_size(oid)),0) FROM pg_class "
+                           "WHERE relnamespace=current_schema()::regnamespace AND relkind='r'"))
+            < 24 * 1024 * 1024,
+            "This library has reached its storage limit. Contact the site operator.",
+        )
     if action == "settings":
+        if g.private_demo:
+            svc.require(not f.get("contact"), "Leave contact details out of the demo.")
         svc.policy(db, f)
         return "/settings", "Library settings saved."
     if action in ("member", "account"):
+        if g.private_demo:
+            svc.require(
+                f.get("email", "").strip().lower().endswith(".example") and not f.get("phone"),
+                "Use a sample address such as reader@college.example and leave out phone numbers.",
+            )
         user = record(db, Person, f) if f.get("id") else None
         role = "Librarian" if action == "account" else "Member"
         svc.require(f.get("role", role) == role, "Unknown role.")

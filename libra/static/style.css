@@ -234,7 +234,6 @@ td button{font-size:13px;padding:6px 10px}
  th,td{padding:13px 10px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-.public{font-size:12px;margin-bottom:14px;padding:8px 12px}
 .identity>span:last-child,.category span,.activity .row>div,.grid,.detail>div{min-width:0;overflow-wrap:anywhere}
 .identity small{line-height:1.35}
 .popup{width:220px}

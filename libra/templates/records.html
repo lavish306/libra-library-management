@@ -23,6 +23,7 @@
 </div></article>
 {% elif page=='edit-book' %}
 <form method="post" enctype="multipart/form-data" class="panel grid">{{token('book')}}<input type="hidden" name="id" value="{{book.id}}">
+{% if g.private_demo %}<small class="wide">Use sample books and covers only.</small>{% endif %}
 {{field('title','Title',book.title)}}{{field('author','Author',book.author)}}{{field('category','Category',book.category,attrs='list="categories"')}}
 <datalist id="categories">{% for c in categories %}<option>{{c}}</option>{% endfor %}</datalist>
 {{field('copies','Physical copies',book.copies|length if book else 1,'number',attrs='min="1" max="1000"')}}
@@ -37,12 +38,20 @@
 </tbody></table></div>
 {% elif page in ['edit-member','account'] %}
 <form method="post" class="panel grid">{{token('account' if page=='account' else 'member')}}<input type="hidden" name="id" value="{{person.id}}">
-{{field('name','Full name',person.name)}}{{field('email','Email',person.email,'email')}}{{field('phone','Phone (optional)',person.phone,'tel',false)}}
+{% if g.private_demo %}<small class="wide">Use a fictional name and an address ending in .example, such as reader@college.example.</small>{% endif %}
+{{field('name','Full name',person.name)}}{{field('email','Email',person.email,'email')}}{% if not g.private_demo %}{{field('phone','Phone (optional)',person.phone,'tel',false)}}{% endif %}
 {% if person %}<label>Status<select name="active"><option value="yes">Active</option><option value="no" {{'selected' if not person.active}}>Inactive</option></select></label>
 {% elif page=='account' %}<p>New librarian account</p>{% endif %}
 {% if not g.demo and not person %}{{credentials(page=='account')}}{% endif %}
 <button>Save profile</button><a href="{{'/settings' if page=='account' else '/members'}}">Cancel</a></form>
 {% if not g.demo and person and person.active and person!=g.user %}
+{% if person.role=='Member' and not person.password %}
+<details class="panel"><summary>Invite member</summary>
+<p>Verify the member's identity before sharing the code. Invitations expire after 15 minutes.</p>
+<form method="post" class="grid">{{token('invite')}}<input type="hidden" name="id" value="{{person.id}}">
+{{field('current','Your current password','','password',true,'autocomplete="current-password"')}}
+<button>Create invitation</button></form></details>
+{% endif %}
 <details class="panel"><summary>Set up or recover sign-in</summary>
 <p>Verify {{person.name}}’s identity in person. Enter your own password to issue a single-use code for this account.</p>
 <form method="post" class="grid">{{token('issue-code')}}<input type="hidden" name="id" value="{{person.id}}">
@@ -70,7 +79,15 @@
 {% if person %}<article class="panel"><h2>{{person.name}}</h2>
 <p>{{person.role}} · {{'Active' if person.active else 'Inactive'}} since {{person.joined|day}} · #{{person.id}}</p><p>{{person.email}} {{person.phone or ''}}</p>
 {% if page=='member' %}<div class="actions"><a class="btn" href="/edit-member?id={{person.id}}">Edit member</a>{% if person.active %}<a href="/issue?member={{person.id}}">Issue book</a>{% endif %}</div>{% endif %}</article>
-{% if page=='profile' and not g.demo %}<details class="panel"><summary>Change password</summary>
+{% if page=='profile' and not g.demo %}
+{% if g.full and g.user.manages_staff %}
+<details class="panel"><summary>Owner recovery code</summary>
+<p>Save a single-use code in case you lose your password. Creating a new code replaces the previous one.</p>
+<form method="post" class="grid">{{token('backup-code')}}
+{{field('current','Current password','','password',true,'autocomplete="current-password"')}}
+<button>Create recovery code</button></form></details>
+{% endif %}
+<details class="panel"><summary>Change password</summary>
 <form class="grid" method="post">{{token('password')}}<div class="wide">{{field('current','Current password','','password')}}</div>{{credentials()}}<button>Change password</button></form>
 </details>
 <details class="panel"><summary>Active sessions ({{g.sessions|length}})</summary>

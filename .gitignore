@@ -22,6 +22,9 @@ backup/
 *.db
 *.db-*
 *.dump
+*.aesgcm
+*.bundle
+*.sql.gz
 *.csv
 *.bak
 *.backup

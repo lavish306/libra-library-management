@@ -1,6 +1,6 @@
 {% from 'forms.html' import field,token,settings,credentials %}
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{% set titles={'login':'Sign in','signup':'Create account','setup':'Register a library','register-library':'Register a new library','libraries':'Choose a library','environment':'Switch environment','recovery':'Forgot password','code':'Recovery code','unregistered':'No library registered'} %}
+{% set titles={'login':'Sign in','signup':'Create account','setup':'Register a library','register-library':'Register a new library','libraries':'Choose a library','environment':'Switch environment','hosted-welcome':'Welcome to Production','recovery':'Forgot password','code':'Recovery code','unregistered':'No library registered'} %}
 <meta name="description" content="{{product_name}} · {{product_description}}">
 <title>{{titles.get(gate,gate|title)}} · {% if g.get('policy') %}{{g.policy.name}} · {% elif g.get('demo_name') %}{{g.demo_name}} · {% endif %}{{product_name}}</title><link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css">
 <body class="gate"><main class="panel">
@@ -9,8 +9,16 @@
 {% if gate=='environment' %}
 <h1>Switch to {{'production' if g.demo else 'demo mode'}}?</h1>
 {% if g.demo %}<p>Continue to create an account, sign in or set up a new library.</p>{% endif %}
+{% if g.private_demo %}<p>Switching ends this demo session and clears your edits.</p>
+{% else %}
 <p>{% if g.get('demo_name') %}The sample records in {{g.demo_name}} stay in the demo.{% else %}Switching signs you out. Your library records stay in Production.{% endif %}</p>
+{% endif %}
 <form method="post">{{token('switch')}}<button>Confirm switch</button> &nbsp; <a href="/">Cancel</a></form>
+{% elif gate=='hosted-welcome' %}
+<h1>Welcome to Production</h1>
+<p>Choose your library to sign in or create a member account.</p>
+<div class="actions"><a class="btn" href="/libraries">Choose a library</a>
+<a class="btn secondary" href="/register-library">Register a new library</a></div>
 {% elif gate=='welcome' %}
 <h1>Welcome to Production</h1>
 <p>{% if registered %}New to {{g.policy.name}}? Create a member account or sign in with your existing account.{% else %}Register your library to get started. If you already have an account, choose Sign in.{% endif %}</p>
@@ -19,16 +27,16 @@
 <p><a href="/register-library">Register a new library</a> · <a href="/libraries">Choose a library</a></p>
 {% elif gate=='libraries' %}
 <h1>Choose a library</h1>
-<p>Enter the library ID provided by your Librarian. Use <strong>default</strong> for the original library.</p>
+<p>Enter the library ID provided by your Librarian.{% if not g.full %} Use <strong>default</strong> for the original library.{% endif %}</p>
 <form method="post">{{token('select-library')}}
 {{field('library_id','Library ID',attrs='maxlength="40" spellcheck="false"')}}
 <button>Continue to sign in</button></form>
 <p><a href="/register-library">Register a new library</a></p>
 {% elif gate=='signup' %}
 <h1>Create account</h1>
-<p>Join {{g.policy.name}} as a member to browse books and track your loans.</p>
+<p>Ask your Librarian for an invitation. Use the email on your member record and the code they gave you.</p>
 <form method="post" class="grid">{{token('signup')}}
-{{field('name','Full name',attrs='autocomplete="name" maxlength="150"')}}
+{{field('invitation','Invitation code','','password',true,'autocomplete="one-time-code" maxlength="32"')}}
 {{field('email','Email','','email',true,'autocomplete="email" maxlength="150"')}}
 {{credentials()}}<button>Create account</button></form>
 <p>Already have an account? <a href="/login">Sign in</a></p>
@@ -42,6 +50,10 @@
 <p>Create your library and its first Librarian account. You'll be signed in automatically.</p>
 <form method="post" class="grid">{{token('create-library' if gate=='register-library' else 'setup')}}
 {% if gate=='register-library' %}
+{% if g.full %}
+<small class="wide">Ask the site operator for a registration code for your library ID and Librarian email. It lasts 24 hours.</small>
+{{field('registration','Registration code','','password',true,'autocomplete="one-time-code" maxlength="180"')}}
+{% endif %}
 {{field('library_id','Library ID',attrs='maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false"')}}
 <small class="wide">Choose a unique ID, such as north-campus. Share it with staff and members so they can sign in to this library.</small>
 {% endif %}
@@ -50,18 +62,29 @@
 {% elif gate=='recovery' %}
 <h1>Forgot password?</h1>
 <p>Ask your Librarian to verify your identity and give you a private recovery code. Staff should contact the primary Librarian. Codes expire after 15 minutes and work once.</p>
+{% if g.full %}<p>Library owners can enter their saved recovery code here.</p>{% endif %}
 <form method="post" class="grid">{{token('recover')}}
 <label class="wide">Recovery code<input type="password" name="code" maxlength="128" autocomplete="one-time-code" required></label>
 {{credentials()}}<button>Reset password</button></form>
 <p>Resetting your password signs you out everywhere.</p><a href="/login">Back to sign in</a>
 {% elif gate=='code' %}
-<h1>Recovery code</h1>
+<h1>{{'Member invitation' if invite else 'Recovery code'}}</h1>
+{% if invite %}
+<p>After checking {{target.name}}'s identity, give them this private code and library ID <strong>{{g.library}}</strong>. It works once within 15 minutes.</p>
+<label>Invitation code<input readonly value="{{code}}" autocomplete="off"></label>
+<p>Choose the library, select Create account and enter the code with {{target.email}}. This replaces any previous invitation or recovery code.</p>
+{% elif backup %}
+<p>Save this code with your library ID in a password manager. It works once within a year. Changing your password cancels it.</p>
+<label>Owner recovery code<input readonly value="{{code}}" autocomplete="off"></label>
+<p>To use it, choose your library and select Forgot password? on the sign-in page.</p>
+{% else %}
 <p>Give this code privately to {{target.name}} ({{target.email}}) after verifying their identity. It replaces any previous code and expires in 15 minutes.</p>
 <label>Single-use code<input readonly value="{{code}}" autocomplete="off"></label>
 <p>Ask them to choose Sign in → Forgot password? on their device. Close this screen once they have the code.</p>
+{% endif %}
 <a class="btn" href="/">Done</a>
 {% else %}
-<h1>Sign in</h1><p>Sign in to <strong>{{g.policy.name}}</strong> (library ID: {{g.library}}).</p><form method="post">{{token('login')}}{{field('email','Email','','email',true,'autocomplete="username"')}}{{field('password','Password','','password',true,'autocomplete="current-password"')}}<button>Sign in</button></form>
+<h1>Sign in</h1><p>{% if g.full %}Library ID: <strong>{{g.library}}</strong>{% else %}Sign in to <strong>{{g.policy.name}}</strong> (library ID: {{g.library}}).{% endif %}</p><form method="post">{{token('login')}}{{field('email','Email','','email',true,'autocomplete="username"')}}{{field('password','Password','','password',true,'autocomplete="current-password"')}}<button>Sign in</button></form>
 <p><a href="/forgot-password">Forgot password?</a></p>
 <p>New here? <a href="/register">Create account</a></p>
 <p><a href="/libraries">Choose a different library</a> · <a href="/register-library">Register a new library</a></p>

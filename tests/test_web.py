@@ -5,6 +5,7 @@ import re
 import unittest
 from collections import Counter
 from datetime import date
+from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -199,11 +200,20 @@ class Web(unittest.TestCase):
         self.assertIn('href="/environment"', error.text)
         self.assertIn("Borrowing trends", self.post("login", **self.login).text)
 
-    def test_member_signup(self):
+    @patch("libra.security.monotonic", side_effect=range(0, 10000, 65))
+    def test_member_signup(self, clock):
         self.setup_library()
+        self.post("member", name="New Reader", email="new@college.example")
+
+        def invite():
+            result = self.send(
+                self.client, "invite", "/edit-member?id=2", id=2, current=self.login["password"]
+            )
+            return re.search(r'readonly value="([^"]+)"', result.text)[1]
+
         guest = self.device()
         fields = {
-            "name": "New Reader",
+            "invitation": invite(),
             "email": "new@college.example",
             "password": "NewReader-123!",
             "confirm": "NewReader-123!",
@@ -214,11 +224,22 @@ class Web(unittest.TestCase):
 
         self.assertEqual(signup(role="Librarian").status_code, 400)
         self.assertEqual(signup(manages_staff="1").status_code, 400)
+        self.assertIn("invalid or expired", signup(invitation="").text)
+        self.assertIn("invalid or expired", signup(email="different@college.example").text)
+        with transaction(self.engines["production"]) as db:
+            self.assertNotEqual(db.scalar(text("SELECT digest FROM recovery")), fields["invitation"])
+            db.execute(text("UPDATE recovery SET expires=0"))
+        self.assertIn("invalid or expired", signup().text)
+        fields["invitation"] = invite()
+        self.assertIn("invalid or expired", self.send(
+            guest, "recover", "/forgot-password", code=fields["invitation"]
+        ).text)
         self.assertIn("Passwords must match", signup(confirm="different").text)
         self.assertIn("signed in as a Member", signup().text)
         self.assertIn("New Reader", guest.get("/profile").text)
         self.assertEqual(guest.get("/settings").status_code, 403)
         self.send(guest, "logout")
+        self.assertIn("invalid or expired", signup().text)
         self.assertIn("Create account", signup(email=self.login["email"]).text)
         with transaction(self.engines["production"]) as db:
             self.assertEqual(db.query(Person).count(), 2)
@@ -621,6 +642,10 @@ class Web(unittest.TestCase):
 
     def test_independent_sessions(self):
         self.setup_library()
+        with self.client.session_transaction() as state:
+            token = state["login"]
+        with transaction(self.engines["production"]) as db:
+            self.assertEqual(db.scalar(text("SELECT token FROM login")), sha256(token.encode()).hexdigest())
         second = self.device()
         self.send(second, "login", **self.login)
         self.assertIn("Active sessions (2)", self.client.get("/profile").text)

@@ -226,7 +226,12 @@ def show(db, page):
         catalogue = db.query(Book).filter_by(archived=archived)
         if group:
             catalogue = catalogue.filter(Book.category == group)
-        if q:
+        if q and db.get_bind().dialect.name == "postgresql":
+            catalogue = catalogue.filter(
+                or_(*(func.strpos(func.lower(c), args["q"].strip().lower()) > 0
+                      for c in (Book.title, Book.author, Book.isbn)))
+            )
+        elif q:
             catalogue = catalogue.filter(
                 or_(
                     *(

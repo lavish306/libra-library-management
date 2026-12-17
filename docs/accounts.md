@@ -6,8 +6,8 @@ stable identifier used to select it, even if the name changes in Settings.
 
 Use **Register a new library** to create another independent library at
 the same URL. Choose a unique library ID and share it with readers and staff.
-At **Choose a library**, enter that ID before signing in. The original
-library uses `default`. Each
+At **Choose a library**, enter that ID before signing in. The first local
+library uses `default`. On hosted installations every library needs a unique ID. Each
 library has its own accounts, catalogue, loans and recovery codes.
 
 The first Librarian in each library has staff-management permission.
@@ -16,10 +16,12 @@ can manage members but cannot add or reset staff. Use **Members → Register
 member** for readers. A member registered without a password can borrow
 books and use the recovery steps below to set up sign-in.
 
-New readers can choose **Create account** on the sign-in page. This creates
-a Member account and signs them in. It cannot grant staff access or claim
-an existing email. Check the reader's identity before lending. LIBRA does
-not verify email ownership.
+For a new reader, register the member without a password. Open **Members →
+Edit → Invite member**, confirm your own password and hand the code to the
+verified reader privately. Ask them to choose the library, select **Create
+account** and enter the code, matching email and a personal password.
+The code expires after 15 minutes, works once and replaces any earlier
+invitation or recovery code. LIBRA does not send mail or verify email ownership.
 
 ## Assisted recovery
 
@@ -34,10 +36,15 @@ not verify email ownership.
    within 15 minutes. A replacement invalidates the old code. Successful
    recovery signs out all sessions of the recipient.
 
-LIBRA does not send recovery emails. You cannot issue your own code.
-If you are the only staff manager, keep your credentials in a secure
-password manager. There is no default password or owner reset without
-another authorized staff manager.
+LIBRA does not send recovery emails. Staff cannot issue themselves an
+assisted recovery code. There is no default password.
+
+On a full Render installation, the owner can open **My profile → Owner
+recovery code** and confirm their password. Keep the code and library ID
+in a password manager. Use it once within a year under **Forgot password?**.
+Generate a replacement after recovery or a password change. Without a saved
+code or another authorized staff manager, a sole owner cannot recover
+access through the sign-in page.
 
 ## One service for several devices
 
@@ -52,8 +59,8 @@ launcher and use the same private `LIBRA_DATA` directory. Select
 internal hostname without scheme or port. This mode requires an initialized
 original library at startup, opens only Production, and rejects HTTP and
 Demo switches. Additional libraries are stored under `LIBRA_DATA/libraries/`.
-Back up this directory as well as the original database. Anyone who can
-reach the service can register a library or join one as a member. Restrict
+Back up this directory as well as the original database. Only the original
+library's staff manager can create additional libraries in shared mode. Restrict
 access to your intended users and set limits on storage and registrations.
 
 Use a trusted same-host HTTPS reverse proxy with a valid certificate. Keep
