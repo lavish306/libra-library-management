@@ -128,8 +128,9 @@ No existing SQLite users or records have been imported.
    the service. Use **Save only** if available and coordinate the cutover.
 3. Under **Environment**, set `DATABASE_URL` privately using this format.
    Replace both placeholders. A hex password needs no URL escaping.
-   Use the direct hostname. The Linux Render runtime can use the system CA
-   store with libpq 16+. Do not copy the local Windows certificate path.
+   Use the direct hostname. For Neon URLs with `sslrootcert=system`, LIBRA
+   supplies the packaged Certifi CA bundle to libpq for consistent trust
+   across hosts. Do not copy the local Windows certificate path.
 
    ```text
    postgresql+psycopg://libra_app:<APP_PASSWORD>@<DIRECT_HOST>:5432/libra?sslmode=verify-full&sslrootcert=system&channel_binding=require

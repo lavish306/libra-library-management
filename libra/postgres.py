@@ -29,6 +29,11 @@ def connect_postgres():
         raise ValueError("Require verified TLS for remote PostgreSQL.")
     if url.host not in {"localhost", "127.0.0.1", "::1"} and url.query.get("channel_binding") != "require":
         raise ValueError("Require channel binding for remote PostgreSQL.")
+    # Binary libpq may not find the host's distribution-specific CA directory.
+    if (url.host or "").endswith(".neon.tech") and url.query.get("sslrootcert") == "system":
+        import certifi
+
+        url = url.update_query_dict({"sslrootcert": certifi.where()})
     return create_engine(
         url.set(drivername="postgresql+psycopg"),
         pool_size=4,
